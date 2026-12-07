@@ -1,12 +1,19 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import express from 'express';
+import nodemailer from 'nodemailer';
 
 const API_PREFIX = '/api/v1';
 const GYM_SELECT = `
   id,name,area,address,monthly,day,category,description,hours,image,featured,sample,contact_url,sort_order,
+  tagline,programs,services,portfolio,
   gym_equipment(equipment(name)),gym_amenities(amenities(name))
 `;
+const BUSINESS_LIMITS = {
+  free: { showcaseItems: 0, portfolio: 0, promotions: 0, analyticsDays: 0 },
+  better: { showcaseItems: 5, portfolio: 3, promotions: 1, analyticsDays: 30 },
+  best: { showcaseItems: 20, portfolio: 12, promotions: 3, analyticsDays: 90 },
+};
 
 class RequestError extends Error {
   constructor(status, code, message) {
@@ -52,15 +59,28 @@ function paymongoSecretKey() {
 }
 
 function inquiryEmailConfig() {
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailAppPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
   const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL?.trim();
-  return { apiKey, from, adminEmail, enabled: Boolean(apiKey && from) };
+  const gmailEnabled = Boolean(gmailUser && gmailAppPassword);
+  return { apiKey, from, adminEmail, gmailUser, gmailAppPassword, gmailEnabled, enabled: gmailEnabled || Boolean(apiKey && from) };
 }
 
 async function sendInquiryEmail(to, subject, text) {
-  const { apiKey, from, enabled } = inquiryEmailConfig();
+  const { apiKey, from, enabled, gmailUser, gmailAppPassword, gmailEnabled } = inquiryEmailConfig();
   if (!enabled || !to) return false;
+  if (gmailEnabled) {
+    const transport = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: { user: gmailUser, pass: gmailAppPassword },
+    });
+    await transport.sendMail({ from: `GYMIFY <${gmailUser}>`, to, subject, text });
+    return true;
+  }
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -197,6 +217,12 @@ function serializeGym(row) {
     featured: row.featured,
     sample: row.sample,
     contactUrl: row.contact_url,
+    tagline: row.tagline || '',
+    programs: Array.isArray(row.programs) ? row.programs : [],
+    services: Array.isArray(row.services) ? row.services : [],
+    portfolio: Array.isArray(row.portfolio) ? row.portfolio : [],
+    visibilityTier: row.visibilityTier || 'free',
+    promotions: row.promotions || [],
   };
 }
 
@@ -215,6 +241,10 @@ function sortGyms(gyms, sort) {
   return gyms.sort((left, right) => {
     if (sort === 'low' && left.monthly !== right.monthly) return left.monthly - right.monthly;
     if (sort === 'high' && left.monthly !== right.monthly) return right.monthly - left.monthly;
+    if (sort === 'featured') {
+      const rank = { free: 0, better: 1, best: 2 };
+      if (rank[right.visibilityTier] !== rank[left.visibilityTier]) return rank[right.visibilityTier] - rank[left.visibilityTier];
+    }
     if (sort === 'featured' && left.featured !== right.featured) {
       return Number(right.featured) - Number(left.featured);
     }
@@ -256,8 +286,138 @@ function validateHttpsUrl(value, label) {
   return url;
 }
 
+function validateGymAmount(value, label) {
+  const amount = Number(value);
+  if (value === '' || value === null || value === undefined || !Number.isSafeInteger(amount) || amount < 0 || amount > 1000000) {
+    throw new RequestError(400, 'INVALID_INPUT', `${label} must be a whole number between 0 and 1,000,000.`);
+  }
+  return amount;
+}
+
+function validateGymList(value, label) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 30) {
+    throw new RequestError(400, 'INVALID_INPUT', `${label} must contain no more than 30 items.`);
+  }
+  const values = value.map((item) => validateString(item, label, 60));
+  return [...new Map(values.map((item) => [item.toLocaleLowerCase(), item])).values()];
+}
+
+function validateShowcase(value, label, maximum) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > maximum) {
+    throw new RequestError(400, 'INVALID_INPUT', `${label} supports up to ${maximum} items on your current plan.`);
+  }
+  return value.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new RequestError(400, 'INVALID_INPUT', `${label} entries need a name and description.`);
+    }
+    return {
+      name: validateString(item.name, `${label} name`, 80),
+      description: validateString(item.description ?? '', `${label} description`, 300, { optional: true }),
+      ...(item.price === undefined ? {} : { price: validateString(item.price, `${label} price`, 60, { optional: true }) }),
+    };
+  });
+}
+
+function validatePortfolio(value, maximum) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > maximum) {
+    throw new RequestError(400, 'INVALID_INPUT', `Your current plan supports up to ${maximum} portfolio photos.`);
+  }
+  return value.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new RequestError(400, 'INVALID_INPUT', 'Portfolio entries need a photo URL and caption.');
+    }
+    return {
+      url: validateHttpsUrl(item.url, 'Portfolio photo URL'),
+      caption: validateString(item.caption ?? '', 'Portfolio caption', 120, { optional: true }),
+    };
+  });
+}
+
+async function activeBusinessPlan(request) {
+  const { data, error } = await request.db.from('business_subscriptions')
+    .select('tier,status,current_period_end,cancel_at_period_end').eq('user_id', request.profile.id).maybeSingle();
+  if (error) throw error;
+  const valid = data?.status === 'active' && new Date(data.current_period_end).getTime() > Date.now();
+  return valid ? data : { tier: 'free', status: 'free', current_period_end: null };
+}
+
+async function enrichGymRows(rows) {
+  if (!rows.length) return rows;
+  const client = adminSupabase();
+  const gymIds = rows.map((row) => row.id);
+  const [partnerResult, promotionResult] = await Promise.all([
+    client.from('gym_partners').select('gym_id,user_id').not('approved_at', 'is', null).in('gym_id', gymIds),
+    client.from('business_promotions').select('id,user_id,entity_id,title,description,promo_code,starts_at,ends_at')
+      .eq('entity_type', 'gym').in('entity_id', gymIds).lte('starts_at', new Date().toISOString()).gt('ends_at', new Date().toISOString()),
+  ]);
+  if (partnerResult.error) throw partnerResult.error;
+  if (promotionResult.error) throw promotionResult.error;
+  const ownerIds = [...new Set((partnerResult.data || []).map((row) => row.user_id))];
+  const planResult = ownerIds.length
+    ? await client.from('business_subscriptions').select('user_id,tier,current_period_end,status')
+      .in('user_id', ownerIds).eq('status', 'active').gt('current_period_end', new Date().toISOString())
+    : { data: [], error: null };
+  if (planResult.error) throw planResult.error;
+  const plans = new Map((planResult.data || []).map((plan) => [plan.user_id, plan.tier]));
+  const ranks = { free: 0, better: 1, best: 2 };
+  const gymsById = new Map();
+  for (const partner of partnerResult.data || []) {
+    const tier = plans.get(partner.user_id) || 'free';
+    const current = gymsById.get(partner.gym_id) || 'free';
+    if (ranks[tier] > ranks[current]) gymsById.set(partner.gym_id, tier);
+  }
+  const promotions = new Map();
+  for (const promo of promotionResult.data || []) {
+    if (!plans.has(promo.user_id)) continue;
+    promotions.set(promo.entity_id, [...(promotions.get(promo.entity_id) || []), promo]);
+  }
+  return rows.map((row) => {
+    const visibilityTier = gymsById.get(row.id) || 'free';
+    return {
+      ...row,
+      ...(visibilityTier === 'free' ? { tagline: '', programs: [], services: [], portfolio: [] } : {}),
+      visibilityTier,
+      featured: row.featured || visibilityTier === 'best',
+      promotions: promotions.get(row.id) || [],
+    };
+  });
+}
+
+async function enrichTrainerRows(rows) {
+  if (!rows.length) return rows;
+  const client = adminSupabase();
+  const userIds = rows.map((row) => row.user_id);
+  const [planResult, promotionResult] = await Promise.all([
+    client.from('business_subscriptions').select('user_id,tier,current_period_end,status')
+      .in('user_id', userIds).eq('status', 'active').gt('current_period_end', new Date().toISOString()),
+    client.from('business_promotions').select('id,user_id,entity_id,title,description,promo_code,starts_at,ends_at')
+      .eq('entity_type', 'trainer').in('entity_id', userIds).lte('starts_at', new Date().toISOString()).gt('ends_at', new Date().toISOString()),
+  ]);
+  if (planResult.error) throw planResult.error;
+  if (promotionResult.error) throw promotionResult.error;
+  const plans = new Map((planResult.data || []).map((plan) => [plan.user_id, plan.tier]));
+  const promotions = new Map();
+  for (const promo of promotionResult.data || []) {
+    if (!plans.has(promo.user_id)) continue;
+    promotions.set(promo.entity_id, [...(promotions.get(promo.entity_id) || []), promo]);
+  }
+  return rows.map((row) => {
+    const visibilityTier = plans.get(row.user_id) || 'free';
+    return {
+      ...row,
+      ...(visibilityTier === 'free' ? { tagline: '', programs: [], services: [], portfolio: [] } : {}),
+      visibilityTier,
+      promotions: promotions.get(row.user_id) || [],
+    };
+  });
+}
+
 function mapDatabaseError(error) {
   const message = error?.message || '';
+  if (error?.code === '23505') return new RequestError(409, 'GYM_EXISTS', 'A gym with this listing ID already exists. Choose a different listing ID.');
   if (message.includes('Monthly trainer request limit reached')) {
     return new RequestError(429, 'REQUEST_LIMIT_REACHED', 'You have reached this month’s trainer request limit. Upgrade to Premium for up to 20 requests per month.');
   }
@@ -407,6 +567,25 @@ export function createApp({ logger = console } = {}) {
     response.json({ data: { status: 'ok' } });
   });
 
+  app.post(`${API_PREFIX}/analytics/events`, async (request, response) => {
+    try {
+      const { entityType, entityId, eventType, visitorKey } = request.body || {};
+      if (!['gym', 'trainer'].includes(entityType)
+        || !['profile_view', 'contact_click'].includes(eventType)
+        || !validUuid(visitorKey)) {
+        throw new RequestError(400, 'INVALID_INPUT', 'Provide a valid profile analytics event.');
+      }
+      const id = validateString(entityId, 'Profile ID', 120);
+      const { error } = await publicSupabase().rpc('record_business_analytics_event', {
+        p_entity_type: entityType, p_entity_id: id, p_event_type: eventType, p_visitor_key: visitorKey,
+      });
+      if (error) throw error;
+      response.status(202).json({ data: {} });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not record profile analytics');
+    }
+  });
+
   app.get(`${API_PREFIX}/gyms`, async (request, response) => {
     try {
       const filters = parseGymFilters(new URL(request.originalUrl, 'http://localhost').searchParams);
@@ -417,7 +596,8 @@ export function createApp({ logger = console } = {}) {
         .order('sort_order')
         .limit(500);
       if (error) throw error;
-      const gyms = (data || []).map(serializeGym).filter((gym) => matchesGym(gym, filters));
+      const enriched = await enrichGymRows(data || []);
+      const gyms = enriched.map(serializeGym).filter((gym) => matchesGym(gym, filters));
       response.json({ data: sortGyms(gyms, filters.sort) });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not list gyms');
@@ -453,7 +633,8 @@ export function createApp({ logger = console } = {}) {
         sendError(response, 404, 'GYM_NOT_FOUND', 'No gym was found with that ID.');
         return;
       }
-      response.json({ data: serializeGym(data) });
+      const [enriched] = await enrichGymRows([data]);
+      response.json({ data: serializeGym(enriched) });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not load gym');
     }
@@ -465,13 +646,15 @@ export function createApp({ logger = console } = {}) {
       if (search.length > 100) throw new RequestError(400, 'INVALID_QUERY', 'Search text must be 100 characters or fewer.');
       const { data, error } = await publicSupabase()
         .from('trainer_profiles')
-        .select('user_id,display_name,bio,specialties,service_areas,avatar_url,trainer_gym_affiliations(gym_id,gyms(name,area))')
+        .select('user_id,display_name,bio,specialties,service_areas,avatar_url,tagline,programs,services,portfolio,trainer_gym_affiliations(gym_id,gyms(name,area))')
         .eq('verification_status', 'approved')
         .eq('is_active', true)
         .order('display_name')
         .limit(200);
       if (error) throw error;
-      const trainers = (data || []).filter((trainer) => !search
+      const enriched = await enrichTrainerRows(data || []);
+      const visibilityRanks = { free: 0, better: 1, best: 2 };
+      const trainers = enriched.filter((trainer) => !search
         || [trainer.display_name, trainer.bio, ...trainer.specialties, ...trainer.service_areas]
           .some((value) => value.toLocaleLowerCase().includes(search)))
         .map((trainer) => ({
@@ -481,9 +664,15 @@ export function createApp({ logger = console } = {}) {
           specialties: trainer.specialties,
           serviceAreas: trainer.service_areas,
           avatarUrl: trainer.avatar_url,
+          tagline: trainer.tagline || '',
+          programs: Array.isArray(trainer.programs) ? trainer.programs : [],
+          services: Array.isArray(trainer.services) ? trainer.services : [],
+          portfolio: Array.isArray(trainer.portfolio) ? trainer.portfolio : [],
+          visibilityTier: trainer.visibilityTier,
+          promotions: trainer.promotions,
           gyms: (trainer.trainer_gym_affiliations || [])
             .map((affiliation) => affiliation.gyms).filter(Boolean),
-        }));
+        })).sort((left, right) => visibilityRanks[right.visibilityTier] - visibilityRanks[left.visibilityTier] || left.name.localeCompare(right.name));
       response.json({ data: trainers });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not list trainers');
@@ -494,7 +683,7 @@ export function createApp({ logger = console } = {}) {
     try {
       const { data, error } = await publicSupabase()
         .from('trainer_profiles')
-        .select('user_id,display_name,bio,specialties,service_areas,avatar_url,trainer_gym_affiliations(gym_id,gyms(name,area))')
+        .select('user_id,display_name,bio,specialties,service_areas,avatar_url,tagline,programs,services,portfolio,trainer_gym_affiliations(gym_id,gyms(name,area))')
         .eq('user_id', request.params.id)
         .eq('verification_status', 'approved')
         .eq('is_active', true)
@@ -504,14 +693,21 @@ export function createApp({ logger = console } = {}) {
         sendError(response, 404, 'TRAINER_NOT_FOUND', 'This trainer is unavailable.');
         return;
       }
+      const [enriched] = await enrichTrainerRows([data]);
       response.json({ data: {
-        id: data.user_id,
-        name: data.display_name,
-        bio: data.bio,
-        specialties: data.specialties,
-        serviceAreas: data.service_areas,
-        avatarUrl: data.avatar_url,
-        gyms: (data.trainer_gym_affiliations || []).map((item) => item.gyms).filter(Boolean),
+        id: enriched.user_id,
+        name: enriched.display_name,
+        bio: enriched.bio,
+        specialties: enriched.specialties,
+        serviceAreas: enriched.service_areas,
+        avatarUrl: enriched.avatar_url,
+        tagline: enriched.tagline || '',
+        programs: Array.isArray(enriched.programs) ? enriched.programs : [],
+        services: Array.isArray(enriched.services) ? enriched.services : [],
+        portfolio: Array.isArray(enriched.portfolio) ? enriched.portfolio : [],
+        visibilityTier: enriched.visibilityTier,
+        promotions: enriched.promotions,
+        gyms: (enriched.trainer_gym_affiliations || []).map((item) => item.gyms).filter(Boolean),
       } });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not load trainer');
@@ -567,6 +763,295 @@ export function createApp({ logger = console } = {}) {
   app.use(`${API_PREFIX}/me`, authenticate);
   app.use(`${API_PREFIX}/billing`, authenticate);
   app.use(`${API_PREFIX}/admin`, authenticate);
+
+  app.post(`${API_PREFIX}/admin/gyms`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      const body = request.body || {};
+      const id = validateString(body.id, 'Listing ID', 120);
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+        throw new RequestError(400, 'INVALID_INPUT', 'Listing ID must use lowercase letters, numbers, and hyphens.');
+      }
+      const contactUrl = body.contactUrl ? validateHttpsUrl(body.contactUrl, 'Contact URL') : null;
+      const { data, error } = await request.db.rpc('admin_create_gym', {
+        p_id: id,
+        p_name: validateString(body.name, 'Gym name', 120),
+        p_area: validateString(body.area, 'Area', 120),
+        p_address: validateString(body.address, 'Address', 250),
+        p_monthly: validateGymAmount(body.monthly, 'Monthly rate'),
+        p_day: validateGymAmount(body.day, 'Day pass rate'),
+        p_category: validateString(body.category, 'Category', 80),
+        p_description: validateString(body.description ?? '', 'Description', 4000, { optional: true }),
+        p_hours: validateString(body.hours ?? '', 'Hours', 250, { optional: true }),
+        p_image: validateHttpsUrl(body.image, 'Image URL'),
+        p_contact_url: contactUrl,
+        p_equipment: validateGymList(body.equipment, 'Equipment'),
+        p_amenities: validateGymList(body.amenities, 'Amenities'),
+      });
+      if (error) throw mapDatabaseError(error);
+      response.status(201).json({ data: { id: data, published: true } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not create gym listing');
+    }
+  });
+
+  app.get(`${API_PREFIX}/me/business-plan`, async (request, response) => {
+    try {
+      if (!['trainer', 'gym_partner'].includes(request.profile.role)) {
+        throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      }
+      const [plan, requestResult] = await Promise.all([
+        activeBusinessPlan(request),
+        request.db.from('business_plan_requests').select('id,tier,amount,payment_reference,status,submitted_at')
+          .eq('user_id', request.profile.id).order('submitted_at', { ascending: false }).limit(1),
+      ]);
+      if (requestResult.error) throw requestResult.error;
+      response.json({ data: { plan, latestRequest: requestResult.data?.[0] || null } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not load business plan');
+    }
+  });
+
+  app.post(`${API_PREFIX}/me/business-plan-requests`, async (request, response) => {
+    try {
+      if (!['trainer', 'gym_partner'].includes(request.profile.role)) {
+        throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      }
+      const tier = request.body?.tier;
+      if (!['better', 'best'].includes(tier)) throw new RequestError(400, 'INVALID_INPUT', 'Choose the Better or Best plan.');
+      const paymentReference = validateString(request.body?.paymentReference, 'GCash reference number', 100);
+      const { data: requestId, error } = await request.db.rpc('submit_business_plan_request', {
+        p_tier: tier, p_payment_reference: paymentReference,
+      });
+      if (error) throw mapDatabaseError(error);
+      const adminEmail = inquiryEmailConfig().adminEmail;
+      const emailDelivery = await sendInquiryEmails([{
+        label: 'admin', to: adminEmail, subject: `Business plan payment to review: ${tier}`,
+        text: `A GYMIFY business plan payment is waiting for review.\n\nAccount: ${request.profile.display_name}\nPlan: ${tier}\nGCash reference: ${paymentReference}\nRequest: ${requestId}\n\nReview it in the admin dashboard.`,
+      }], logger);
+      response.status(201).json({ data: { id: requestId, emailDelivery } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not submit business plan payment');
+    }
+  });
+
+  app.get(`${API_PREFIX}/me/business-promotions`, async (request, response) => {
+    try {
+      if (!['trainer', 'gym_partner'].includes(request.profile.role)) throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      const { data, error } = await adminSupabase().from('business_promotions')
+        .select('id,entity_type,entity_id,title,description,promo_code,starts_at,ends_at,created_at')
+        .eq('user_id', request.profile.id).order('starts_at', { ascending: false }).limit(30);
+      if (error) throw error;
+      response.json({ data: data || [] });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not load promotions');
+    }
+  });
+
+  app.post(`${API_PREFIX}/me/business-promotions`, async (request, response) => {
+    try {
+      if (!['trainer', 'gym_partner'].includes(request.profile.role)) throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      const plan = await activeBusinessPlan(request);
+      const limits = BUSINESS_LIMITS[plan.tier] || BUSINESS_LIMITS.free;
+      if (!limits.promotions) throw new RequestError(403, 'PLAN_REQUIRED', 'Upgrade to Better to publish a promotion.');
+      const body = request.body || {};
+      const entityType = request.profile.role === 'trainer' ? 'trainer' : body.entityType;
+      const entityId = entityType === 'trainer' ? request.profile.id : validateString(body.entityId, 'Gym', 120);
+      if (!['gym', 'trainer'].includes(entityType) || (entityType === 'trainer' && request.profile.role !== 'trainer')) {
+        throw new RequestError(400, 'INVALID_INPUT', 'Choose one of your approved business profiles.');
+      }
+      if (entityType === 'gym') {
+        const { data: assignment, error } = await request.db.from('gym_partners').select('gym_id')
+          .eq('user_id', request.profile.id).eq('gym_id', entityId).not('approved_at', 'is', null).maybeSingle();
+        if (error) throw error;
+        if (!assignment) throw new RequestError(403, 'FORBIDDEN', 'You can only promote an approved gym assigned to your account.');
+      }
+      const title = validateString(body.title, 'Promotion title', 80);
+      const description = validateString(body.description, 'Promotion details', 300);
+      const promoCode = body.promoCode ? validateString(body.promoCode, 'Promo code', 40) : null;
+      const startsAt = body.startsAt ? new Date(body.startsAt) : new Date();
+      const endsAt = new Date(body.endsAt);
+      if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt
+        || endsAt.getTime() - startsAt.getTime() > 31 * 24 * 60 * 60 * 1000) {
+        throw new RequestError(400, 'INVALID_INPUT', 'Promotions must have a valid start and run no longer than 31 days.');
+      }
+      const client = adminSupabase();
+      const { count, error: countError } = await client.from('business_promotions').select('id', { count: 'exact', head: true })
+        .eq('user_id', request.profile.id).gt('ends_at', new Date().toISOString());
+      if (countError) throw countError;
+      if ((count || 0) >= limits.promotions) throw new RequestError(409, 'PROMOTION_LIMIT', `Your ${plan.tier} plan allows ${limits.promotions} active or scheduled promotion(s).`);
+      const { data, error } = await client.from('business_promotions').insert({
+        user_id: request.profile.id, entity_type: entityType, entity_id: entityId,
+        title, description, promo_code: promoCode, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(),
+      }).select('id,entity_type,entity_id,title,description,promo_code,starts_at,ends_at').single();
+      if (error) throw error;
+      response.status(201).json({ data });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not create promotion');
+    }
+  });
+
+  app.delete(`${API_PREFIX}/me/business-promotions/:id`, async (request, response) => {
+    try {
+      if (!['trainer', 'gym_partner'].includes(request.profile.role)) throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      if (!validUuid(request.params.id)) throw new RequestError(400, 'INVALID_INPUT', 'Promotion ID is invalid.');
+      const { error } = await adminSupabase().from('business_promotions').delete()
+        .eq('id', request.params.id).eq('user_id', request.profile.id);
+      if (error) throw error;
+      response.json({ data: {} });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not remove promotion');
+    }
+  });
+
+  app.get(`${API_PREFIX}/me/business-analytics`, async (request, response) => {
+    try {
+      if (!['trainer', 'gym_partner'].includes(request.profile.role)) throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      const plan = await activeBusinessPlan(request);
+      const limits = BUSINESS_LIMITS[plan.tier] || BUSINESS_LIMITS.free;
+      if (!limits.analyticsDays) throw new RequestError(403, 'PLAN_REQUIRED', 'Upgrade to Better to view profile analytics.');
+      const entityType = request.query.entityType?.toString();
+      const entityId = request.query.entityId?.toString();
+      if (!['gym', 'trainer'].includes(entityType) || !entityId) throw new RequestError(400, 'INVALID_INPUT', 'Choose a profile to view analytics.');
+      if (request.profile.role === 'trainer') {
+        if (entityType !== 'trainer' || entityId !== request.profile.id) throw new RequestError(403, 'FORBIDDEN', 'You can only view your own coach analytics.');
+      } else {
+        if (entityType !== 'gym') throw new RequestError(403, 'FORBIDDEN', 'Gym partner analytics are limited to assigned gyms.');
+        const { data: assignment, error } = await request.db.from('gym_partners').select('gym_id')
+          .eq('user_id', request.profile.id).eq('gym_id', entityId).not('approved_at', 'is', null).maybeSingle();
+        if (error) throw error;
+        if (!assignment) throw new RequestError(403, 'FORBIDDEN', 'You can only view analytics for assigned gyms.');
+      }
+      const days = limits.analyticsDays;
+      const today = new Date();
+      const start = new Date(today.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+      const previousStart = new Date(today.getTime() - days * 2 * 24 * 60 * 60 * 1000).toISOString();
+      const { data, error } = await adminSupabase().from('business_analytics_events')
+        .select('event_type,occurred_at').eq('entity_type', entityType).eq('entity_id', entityId)
+        .gte('occurred_at', previousStart).order('occurred_at');
+      if (error) throw error;
+      const split = new Date(start).getTime();
+      const currentEvents = (data || []).filter((event) => new Date(event.occurred_at).getTime() >= split);
+      const previousEvents = (data || []).filter((event) => new Date(event.occurred_at).getTime() < split);
+      const countEvents = (events, type) => events.filter((event) => event.event_type === type).length;
+      const daily = {};
+      for (const event of currentEvents) {
+        const day = event.occurred_at.slice(0, 10);
+        daily[day] ||= { date: day, views: 0, contactClicks: 0 };
+        if (event.event_type === 'profile_view') daily[day].views += 1;
+        if (event.event_type === 'contact_click') daily[day].contactClicks += 1;
+      }
+      response.json({ data: {
+        tier: plan.tier, periodDays: days,
+        views: countEvents(currentEvents, 'profile_view'),
+        contactClicks: countEvents(currentEvents, 'contact_click'),
+        previousViews: countEvents(previousEvents, 'profile_view'),
+        previousContactClicks: countEvents(previousEvents, 'contact_click'),
+        contactRate: currentEvents.length ? Math.round(countEvents(currentEvents, 'contact_click') / Math.max(1, countEvents(currentEvents, 'profile_view')) * 1000) / 10 : 0,
+        daily: plan.tier === 'best' ? Object.values(daily).sort((a, b) => a.date.localeCompare(b.date)) : [],
+      } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not load business analytics');
+    }
+  });
+
+  app.get(`${API_PREFIX}/admin/business-plan-requests`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      const { data, error } = await request.db.from('business_plan_requests')
+        .select('id,user_id,tier,amount,payment_reference,status,submitted_at,reviewed_at,profiles(display_name)')
+        .order('submitted_at', { ascending: false }).limit(200);
+      if (error) throw error;
+      const requests = await Promise.all((data || []).map(async (item) => {
+        const { data: account } = await adminSupabase().auth.admin.getUserById(item.user_id);
+        return { ...item, email: account?.user?.email || null, display_name: item.profiles?.display_name || 'Business account' };
+      }));
+      response.json({ data: requests });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not load business plan requests');
+    }
+  });
+
+  app.get(`${API_PREFIX}/admin/business-subscriptions`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      const { data, error } = await adminSupabase().from('business_subscriptions')
+        .select('user_id,tier,status,current_period_end,cancel_at_period_end,profiles(display_name)')
+        .eq('status', 'active').gt('current_period_end', new Date().toISOString())
+        .order('current_period_end', { ascending: true }).limit(500);
+      if (error) throw error;
+      const subscriptions = await Promise.all((data || []).map(async (item) => {
+        const { data: account } = await adminSupabase().auth.admin.getUserById(item.user_id);
+        return { ...item, display_name: item.profiles?.display_name || 'Business account', email: account?.user?.email || null };
+      }));
+      response.json({ data: subscriptions });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not load business subscriptions');
+    }
+  });
+
+  app.patch(`${API_PREFIX}/admin/business-subscriptions/:userId`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      if (!validUuid(request.params.userId)) throw new RequestError(400, 'INVALID_USER_ID', 'Business account ID is invalid.');
+      const action = request.body?.action;
+      if (!['cancel_at_period_end', 'resume'].includes(action)) throw new RequestError(400, 'INVALID_INPUT', 'Choose cancel or resume.');
+      const { error } = await request.db.rpc('admin_set_business_subscription_cancellation', {
+        p_user_id: request.params.userId, p_cancel: action === 'cancel_at_period_end',
+      });
+      if (error) throw mapDatabaseError(error);
+      const { data: subscription, error: subscriptionError } = await adminSupabase().from('business_subscriptions')
+        .select('tier,current_period_end,cancel_at_period_end').eq('user_id', request.params.userId).single();
+      if (subscriptionError) throw subscriptionError;
+      const { data: account } = await adminSupabase().auth.admin.getUserById(request.params.userId);
+      const endingDate = new Date(subscription.current_period_end).toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: 'Asia/Manila' });
+      const emailDelivery = account?.user?.email ? await sendInquiryEmails([{
+        label: 'owner', to: account.user.email,
+        subject: action === 'resume' ? 'Your GYMIFY plan cancellation was reversed' : 'Your GYMIFY plan is set to end',
+        text: action === 'resume'
+          ? `Your scheduled cancellation was reversed. Your ${subscription.tier} GYMIFY plan remains active through ${endingDate}.\n\nGYMIFY`
+          : `Your ${subscription.tier} GYMIFY plan remains active through ${endingDate} and will not renew after that date. You can contact GYMIFY if you believe this was a mistake.\n\nGYMIFY`,
+      }], logger) : { owner: false };
+      response.json({ data: { ...subscription, emailDelivery: emailDelivery.owner || false } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not update business subscription');
+    }
+  });
+
+  app.patch(`${API_PREFIX}/admin/business-plan-requests/:id`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      if (!validUuid(request.params.id)) throw new RequestError(400, 'INVALID_REQUEST_ID', 'Plan request ID is invalid.');
+      const decision = request.body?.status;
+      if (!['approved', 'declined'].includes(decision)) throw new RequestError(400, 'INVALID_INPUT', 'Choose approve or decline.');
+      const { data: previous, error: lookupError } = await request.db.from('business_plan_requests')
+        .select('id,user_id,tier,amount,payment_reference,status').eq('id', request.params.id).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!previous) throw new RequestError(404, 'PLAN_REQUEST_NOT_FOUND', 'Plan request was not found.');
+      const { error } = await request.db.rpc('review_business_plan_request', {
+        p_request_id: request.params.id, p_decision: decision,
+      });
+      if (error) throw mapDatabaseError(error);
+      const { data: updatedSubscription } = decision === 'approved'
+        ? await adminSupabase().from('business_subscriptions').select('current_period_end').eq('user_id', previous.user_id).maybeSingle()
+        : { data: null };
+      const { data: userResult } = await adminSupabase().auth.admin.getUserById(previous.user_id);
+      const email = userResult?.user?.email;
+      const paidThrough = updatedSubscription?.current_period_end
+        ? new Date(updatedSubscription.current_period_end).toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: 'Asia/Manila' })
+        : null;
+      const result = await sendInquiryEmails(email ? [{
+        label: 'owner', to: email,
+        subject: decision === 'approved' ? 'Your GYMIFY business plan is active' : 'Update on your GYMIFY business plan payment',
+        text: decision === 'approved'
+          ? `Hello,\n\nYour ${previous.tier} GYMIFY business plan is active through ${paidThrough || 'the next 30 days'}. Your enhanced profile, analytics, and promotion features are now available.\n\nGYMIFY`
+          : `Your GYMIFY ${previous.tier} plan payment could not be verified. Please contact GYMIFY support with reference ${previous.payment_reference}.\n\nGYMIFY`,
+      }] : [], logger);
+      response.json({ data: { id: previous.id, status: decision, emailDelivery: result.owner || false } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not review business plan payment');
+    }
+  });
 
   app.get(`${API_PREFIX}/admin/trainers`, async (request, response) => {
     try {
@@ -733,7 +1218,7 @@ export function createApp({ logger = console } = {}) {
       if (request.profile.role !== 'trainer') throw new RequestError(403, 'ROLE_REQUIRED', 'Trainer account required.');
       const [profileResult, contactResult, availabilityResult] = await Promise.all([
         request.db.from('trainer_profiles')
-          .select('user_id,display_name,bio,specialties,service_areas,avatar_url,verification_status,is_active')
+          .select('user_id,display_name,bio,specialties,service_areas,avatar_url,verification_status,is_active,tagline,programs,services,portfolio')
           .eq('user_id', request.profile.id).maybeSingle(),
         request.db.from('trainer_private').select('contact_email,contact_phone,contact_preference')
           .eq('user_id', request.profile.id).maybeSingle(),
@@ -743,10 +1228,12 @@ export function createApp({ logger = console } = {}) {
       if (profileResult.error) throw profileResult.error;
       if (contactResult.error) throw contactResult.error;
       if (availabilityResult.error) throw availabilityResult.error;
+      const plan = await activeBusinessPlan(request);
       response.json({ data: {
         ...profileResult.data,
         contact: contactResult.data,
         availability: availabilityResult.data,
+        businessPlan: plan,
       } });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not load trainer profile');
@@ -766,15 +1253,25 @@ export function createApp({ logger = console } = {}) {
       if (!Array.isArray(serviceAreas) || serviceAreas.length > 20 || serviceAreas.some((item) => typeof item !== 'string' || item.trim().length > 80)) {
         throw new RequestError(400, 'INVALID_INPUT', 'Provide up to 20 valid service areas.');
       }
+      const hasEnhanced = ['tagline', 'programs', 'services', 'portfolio'].some((key) => Object.hasOwn(body, key));
+      const plan = hasEnhanced ? await activeBusinessPlan(request) : { tier: 'free' };
+      const limits = BUSINESS_LIMITS[plan.tier] || BUSINESS_LIMITS.free;
+      if (hasEnhanced && plan.tier === 'free') {
+        throw new RequestError(403, 'PLAN_REQUIRED', 'Upgrade to Better to edit enhanced profile content.');
+      }
       const patch = {
         bio,
         specialties: [...new Set(specialties.map((item) => item.trim()).filter(Boolean))],
         service_areas: [...new Set(serviceAreas.map((item) => item.trim()).filter(Boolean))],
         avatar_url: body.avatarUrl ? validateHttpsUrl(body.avatarUrl, 'Avatar URL') : null,
       };
+      if (Object.hasOwn(body, 'tagline')) patch.tagline = validateString(body.tagline, 'Tagline', 180, { optional: true });
+      if (Object.hasOwn(body, 'programs')) patch.programs = validateShowcase(body.programs, 'Programs', limits.showcaseItems);
+      if (Object.hasOwn(body, 'services')) patch.services = validateShowcase(body.services, 'Services', limits.showcaseItems);
+      if (Object.hasOwn(body, 'portfolio')) patch.portfolio = validatePortfolio(body.portfolio, limits.portfolio);
       const { data, error } = await request.db.from('trainer_profiles')
         .update(patch).eq('user_id', request.profile.id)
-        .select('user_id,display_name,bio,specialties,service_areas,avatar_url,verification_status').single();
+        .select('user_id,display_name,bio,specialties,service_areas,avatar_url,verification_status,tagline,programs,services,portfolio').single();
       if (error) throw error;
       response.json({ data });
     } catch (error) {
@@ -947,7 +1444,8 @@ export function createApp({ logger = console } = {}) {
       const { data, error } = await request.db.from('gym_partners')
         .select('gym_id,gyms(*)').eq('user_id', request.profile.id).not('approved_at', 'is', null);
       if (error) throw error;
-      response.json({ data: data.map((item) => item.gyms).filter(Boolean) });
+      const plan = await activeBusinessPlan(request);
+      response.json({ data: { gyms: data.map((item) => item.gyms).filter(Boolean), plan } });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not load partner gyms');
     }
@@ -956,23 +1454,36 @@ export function createApp({ logger = console } = {}) {
   app.patch(`${API_PREFIX}/me/partner-gyms/:id`, async (request, response) => {
     try {
       if (request.profile.role !== 'gym_partner') throw new RequestError(403, 'ROLE_REQUIRED', 'Approved gym partner account required.');
-      const allowed = ['name', 'area', 'address', 'monthly', 'day', 'category', 'description', 'hours', 'image', 'contact_url'];
-      const stringLimits = { name: 120, area: 120, address: 250, category: 80, description: 4000, hours: 250 };
+      const allowed = ['name', 'area', 'address', 'monthly', 'day', 'category', 'description', 'hours', 'image', 'contact_url', 'tagline', 'programs', 'services', 'portfolio'];
+      const stringLimits = { name: 120, area: 120, address: 250, category: 80, description: 4000, hours: 250, tagline: 180 };
+      const body = request.body || {};
+      const hasEnhanced = ['tagline', 'programs', 'services', 'portfolio'].some((key) => Object.hasOwn(body, key));
+      const plan = hasEnhanced ? await activeBusinessPlan(request) : { tier: 'free' };
+      const limits = BUSINESS_LIMITS[plan.tier] || BUSINESS_LIMITS.free;
+      if (hasEnhanced && plan.tier === 'free') {
+        throw new RequestError(403, 'PLAN_REQUIRED', 'Upgrade to Better to edit enhanced profile content.');
+      }
       const patch = {};
-      for (const [key, value] of Object.entries(request.body || {})) {
+      for (const [key, value] of Object.entries(body)) {
         if (!allowed.includes(key)) throw new RequestError(400, 'INVALID_INPUT', `Cannot update ${key}.`);
         if (key === 'monthly' || key === 'day') {
           if (!Number.isSafeInteger(value) || value < 0 || value > 1000000) {
             throw new RequestError(400, 'INVALID_INPUT', `${key} must be a whole number from 0 to 1000000.`);
           }
           patch[key] = value;
+        } else if (key === 'programs' || key === 'services') {
+          patch[key] = validateShowcase(value, key === 'programs' ? 'Programs' : 'Services', limits.showcaseItems);
+        } else if (key === 'portfolio') {
+          patch.portfolio = validatePortfolio(value, limits.portfolio);
         } else if (key === 'contact_url' && (value === null || value === '')) {
           patch[key] = null;
         } else {
           const label = key.replaceAll('_', ' ');
           patch[key] = key === 'image' || key === 'contact_url'
             ? validateHttpsUrl(value, label)
-            : validateString(value, label, stringLimits[key]);
+            : key === 'tagline'
+              ? validateString(value, label, stringLimits[key], { optional: true })
+              : validateString(value, label, stringLimits[key]);
         }
       }
       if (!Object.keys(patch).length) throw new RequestError(400, 'INVALID_INPUT', 'Provide at least one gym field to update.');

@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, Check, Clock3, Dumbbell, Image, MapPin, Plus } from 'lucide-react';
 import { useGyms } from '../context/GymsContext';
@@ -6,6 +6,7 @@ import { CompareContext } from '../context/CompareContext';
 import { money } from '../data/gyms';
 import SaveGymButton from '../components/SaveGymButton';
 import SampleNote from '../components/SampleNote';
+import { trackBusinessEvent } from '../../../services/businessAnalytics';
 
 function FeatureList({ title, items, Icon }) {
   return <section className="profile-panel">
@@ -26,6 +27,10 @@ export default function Detail() {
   const gym = gyms.find((item) => item.id === id);
   const { selected, toggle } = useContext(CompareContext);
 
+  useEffect(() => {
+    if (gym && !gym.sample) trackBusinessEvent('gym', gym.id, 'profile_view');
+  }, [gym?.id, gym?.sample]);
+
   if (!gym) return <div className="container discovery-page empty"><h1>Gym not found</h1><Link className="button" to="/gyms">Explore gyms</Link></div>;
 
   const compared = selected.includes(gym.id);
@@ -38,6 +43,7 @@ export default function Detail() {
       <div>
         {gym.category && <span className="profile-category">{gym.category}</span>}
         <h1>{gym.name}</h1>
+        {gym.tagline && <p className="business-tagline">{gym.tagline}</p>}
         {gym.area && <p>{gym.area}</p>}
       </div>
       <div className="profile-actions">
@@ -58,6 +64,10 @@ export default function Detail() {
           {gym.image && gym.sample && <figcaption>Illustrative photo</figcaption>}
         </figure>
         <section className="profile-panel"><h2>Overview</h2><p>{gym.description || 'This gym hasn’t provided an overview yet.'}</p></section>
+        {gym.programs?.length > 0 && <section className="profile-panel business-showcase"><h2>Training programs</h2><div className="business-showcase-grid">{gym.programs.map((item) => <article key={item.name}><h3>{item.name}</h3>{item.description && <p>{item.description}</p>}</article>)}</div></section>}
+        {gym.services?.length > 0 && <section className="profile-panel business-showcase"><h2>Services</h2><div className="business-showcase-grid">{gym.services.map((item) => <article key={item.name}><h3>{item.name}</h3>{item.description && <p>{item.description}</p>}{item.price && <strong>{item.price}</strong>}</article>)}</div></section>}
+        {gym.portfolio?.length > 0 && <section className="profile-panel business-portfolio"><h2>Gym gallery</h2><div className="business-portfolio-grid">{gym.portfolio.map((item) => <figure key={item.url}><img src={item.url} alt={item.caption || gym.name} /><figcaption>{item.caption}</figcaption></figure>)}</div></section>}
+        {gym.promotions?.length > 0 && <section className="profile-panel business-promotions"><h2>Current offers</h2>{gym.promotions.map((promo) => <article key={promo.id}><strong>{promo.title}</strong><p>{promo.description}</p>{promo.promo_code && <span>Use code <b>{promo.promo_code}</b></span>}</article>)}</section>}
         <div className="profile-feature-grid">
           <FeatureList title="Equipment" items={gym.equipment} Icon={Dumbbell} />
           <FeatureList title="Facilities and amenities" items={gym.amenities} Icon={Check} />
@@ -76,7 +86,7 @@ export default function Detail() {
           {mapUrl && <a className="text-link" href={mapUrl} target="_blank" rel="noreferrer">
             {gym.sample ? 'Open sample area on Google Maps' : 'Open in Google Maps'} <ArrowUpRight size={16} />
           </a>}
-          {gym.contactUrl ? <a className="button button-secondary profile-contact" href={gym.contactUrl} target="_blank" rel="noreferrer">Contact gym <ArrowUpRight size={16} /></a>
+          {gym.contactUrl ? <a className="button button-secondary profile-contact" href={gym.contactUrl} target="_blank" rel="noreferrer" onClick={() => trackBusinessEvent('gym', gym.id, 'contact_click')}>Contact gym <ArrowUpRight size={16} /></a>
             : <p className="detail-muted">Contact information isn’t listed.</p>}
         </section>
         <section className="profile-panel">

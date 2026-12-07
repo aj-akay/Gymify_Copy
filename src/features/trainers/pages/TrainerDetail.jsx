@@ -6,6 +6,7 @@ import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
 import { CompareContext } from '../../gyms/context/CompareContext';
 import CoachFavoriteButton from '../components/CoachFavoriteButton';
+import { trackBusinessEvent } from '../../../services/businessAnalytics';
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -57,6 +58,10 @@ function TrainerProfile({ id, user, subscription }) {
   }, [id, revision]);
 
   useEffect(() => {
+    if (trainer) trackBusinessEvent('trainer', trainer.id, 'profile_view');
+  }, [trainer?.id]);
+
+  useEffect(() => {
     if (user?.role !== 'gym_goer') return;
     const controller = new AbortController();
     refreshRequests(controller.signal).catch((requestError) => {
@@ -95,6 +100,7 @@ function TrainerProfile({ id, user, subscription }) {
           requestedEnd: requestedStart ? new Date(requestedStart.getTime() + 60 * 60 * 1000).toISOString() : undefined,
         },
       });
+      if (kind === 'connection') trackBusinessEvent('trainer', id, 'contact_click');
       setMessage('');
       setSessionTime('');
       setError('');
@@ -133,6 +139,7 @@ function TrainerProfile({ id, user, subscription }) {
       <div>
         <span className="profile-category">Verified coach</span>
         <h1>{trainer.name}</h1>
+        {trainer.tagline && <p className="business-tagline">{trainer.tagline}</p>}
         {trainer.serviceAreas?.length > 0 && <p>{trainer.serviceAreas.join(' · ')}</p>}
       </div>
       <div className="profile-actions">
@@ -147,6 +154,10 @@ function TrainerProfile({ id, user, subscription }) {
     <div className="profile-layout">
       <div className="profile-stack">
         <section className="profile-panel"><h2>Biography</h2><p>{trainer.bio || 'This coach hasn’t added a biography yet.'}</p></section>
+        {trainer.programs?.length > 0 && <section className="profile-panel business-showcase"><h2>Training programs</h2><div className="business-showcase-grid">{trainer.programs.map((item) => <article key={item.name}><h3>{item.name}</h3>{item.description && <p>{item.description}</p>}</article>)}</div></section>}
+        {trainer.services?.length > 0 && <section className="profile-panel business-showcase"><h2>Coaching services</h2><div className="business-showcase-grid">{trainer.services.map((item) => <article key={item.name}><h3>{item.name}</h3>{item.description && <p>{item.description}</p>}{item.price && <strong>{item.price}</strong>}</article>)}</div></section>}
+        {trainer.portfolio?.length > 0 && <section className="profile-panel business-portfolio"><h2>Portfolio</h2><div className="business-portfolio-grid">{trainer.portfolio.map((item) => <figure key={item.url}><img src={item.url} alt={item.caption || trainer.name} /><figcaption>{item.caption}</figcaption></figure>)}</div></section>}
+        {trainer.promotions?.length > 0 && <section className="profile-panel business-promotions"><h2>Current offers</h2>{trainer.promotions.map((promo) => <article key={promo.id}><strong>{promo.title}</strong><p>{promo.description}</p>{promo.promo_code && <span>Use code <b>{promo.promo_code}</b></span>}</article>)}</section>}
         <section className="profile-panel"><h2>Specializations and qualifications</h2>
           {trainer.specialties?.length > 0 ? <ul className="profile-tags">{trainer.specialties.map((tag) => <li key={tag}>{tag}</li>)}</ul> : <p>Specializations aren’t listed.</p>}
           <p className="detail-muted">Qualifications are not listed separately.</p>

@@ -4,6 +4,7 @@ import { CalendarClock, Camera, Check, Plus, ShieldCheck, X } from 'lucide-react
 import { memberRequest } from '../../../services/memberApi';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../auth/context/AuthContext';
+import BusinessGrowthTools from '../../membership/components/BusinessGrowthTools';
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const timezone = 'Asia/Manila';
@@ -23,6 +24,12 @@ const slotFields = ({ weekday, startsAt, endsAt, timezone: zone }) => ({ weekday
 const scheduleSignature = (slots) => JSON.stringify(slots.map((slot) => JSON.stringify(slotFields(slot))).sort());
 const toList = (value, previous = []) => value === previous.join(', ')
   ? previous : [...new Set(value.split(',').map((item) => item.trim()).filter(Boolean))];
+const parseShowcase = (value) => value.split('\n').map((line) => line.split('|').map((part) => part.trim())).filter(([name]) => name)
+  .map(([name, description = '', price = '']) => ({ name, description, price }));
+const formatShowcase = (items = []) => items.map((item) => [item.name, item.description, item.price].filter(Boolean).join(' | ')).join('\n');
+const parsePortfolio = (value) => value.split('\n').map((line) => line.split('|').map((part) => part.trim())).filter(([url]) => url)
+  .map(([url, caption = '']) => ({ url, caption }));
+const formatPortfolio = (items = []) => items.map((item) => [item.url, item.caption].filter(Boolean).join(' | ')).join('\n');
 
 function Feedback({ result, section }) {
   if (result?.section !== section) return null;
@@ -160,6 +167,9 @@ function Dashboard({ user, demo }) {
       }
       const saved = await memberRequest('/me/trainer-profile', { method: 'PUT', body: {
         bio: form.bio.trim(), specialties, serviceAreas, avatarUrl,
+        ...(profile.businessPlan?.tier !== 'free' ? {
+          tagline: form.tagline.trim(), programs: parseShowcase(form.programs), services: parseShowcase(form.services), portfolio: parsePortfolio(form.portfolio),
+        } : {}),
       } });
       setProfile((old) => ({ ...old, ...saved }));
       setAvatarFile(null);
@@ -249,6 +259,13 @@ function Dashboard({ user, demo }) {
             <label>Biography<textarea name="bio" rows={4} maxLength={2000} defaultValue={profile.bio || ''} /></label>
             <label>Specialties <small>Separate specialties with commas.</small><input name="specialties" maxLength={1200} defaultValue={profile.specialties?.join(', ') || ''} /></label>
             <label>Service areas <small>Separate areas with commas.</small><input name="serviceAreas" maxLength={1200} defaultValue={profile.service_areas?.join(', ') || ''} /></label>
+            {profile.businessPlan?.tier !== 'free' && <div className="business-enhanced-editor">
+              <h2>Enhanced profile <span>{profile.businessPlan?.tier === 'best' ? 'Best' : 'Better'}</span></h2>
+              <label>Profile headline<input name="tagline" maxLength={180} defaultValue={profile.tagline || ''} placeholder="Strength coaching for busy professionals" /></label>
+              <label>Programs <small>One per line: name | description | price (optional)</small><textarea name="programs" rows={4} defaultValue={formatShowcase(profile.programs)} /></label>
+              <label>Services <small>One per line: name | description | price (optional)</small><textarea name="services" rows={4} defaultValue={formatShowcase(profile.services)} /></label>
+              <label>Portfolio links <small>One per line: https://photo-url | caption</small><textarea name="portfolio" rows={3} defaultValue={formatPortfolio(profile.portfolio)} /></label>
+            </div>}
             <div className="trainer-photo-section">
               <h2>Profile photo</h2>
               <div className="trainer-photo-row">
@@ -316,6 +333,7 @@ function Dashboard({ user, demo }) {
       </div>
 
       <aside className="support-stack" aria-label="Trainer requests">
+        <BusinessGrowthTools entityType="trainer" entities={[{ id: user.id, name: profile.display_name || 'Trainer profile' }]} plan={profile.businessPlan} />
         {requestError && <div className="discovery-status" role="alert"><p>{requestError}</p><button type="button" className="text-link" onClick={() => setRequestRevision((value) => value + 1)}>Retry requests</button></div>}
         {['connection', 'session'].map((kind) => {
           const items = requests.filter((item) => item.kind === kind);

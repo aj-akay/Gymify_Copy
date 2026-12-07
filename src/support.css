@@ -36,6 +36,44 @@
 
 .plan-selection { max-width: 980px; }
 .support-plan-grid { display: grid; gap: 16px; }
+.plan-selection { max-width: 1180px; }
+.business-plan-eyebrow, .business-plan-audience, .plan-modal-kicker { color: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+.business-plan-grid { display: grid; gap: 16px; align-items: stretch; }
+.business-plan-card { position: relative; display: flex; flex-direction: column; gap: 13px; padding: clamp(20px, 3vw, 30px); }
+.business-plan-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.business-plan-card header h2 { margin: 4px 0 0; font-size: 26px; }
+.business-plan-card header > svg { color: var(--accent); }
+.business-plan-badge { position: absolute; top: 0; right: 20px; transform: translateY(-50%); border-radius: 999px; padding: 5px 11px; color: #14180a; background: var(--accent); font-size: 11px; font-weight: 750; }
+.business-plan-featured { border: 1px solid var(--accent); box-shadow: var(--shadow-raised); }
+.business-plan-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; margin: 0; color: var(--muted); }
+.business-plan-price strong { color: var(--text); font-size: clamp(2rem, 4vw, 2.65rem); line-height: 1.05; letter-spacing: -.055em; }
+.business-plan-description { min-height: 42px; margin: 0; color: var(--muted); font-size: 14px; }
+.business-plan-card ul { display: grid; gap: 11px; margin: 3px 0 12px; padding: 0; list-style: none; }
+.business-plan-card li { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; }
+.business-plan-card li svg { flex: none; margin-top: 2px; color: var(--accent); }
+.business-plan-card > .button { width: 100%; min-height: 46px; margin-top: auto; }
+.business-plan-arpu { margin: 0; color: var(--muted); text-align: center; font-size: 14px; }
+.business-plan-arpu strong { color: var(--text); }
+.consumer-plan-panel { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.consumer-plan-panel h2, .consumer-plan-panel p { margin: 0; }
+.consumer-plan-panel > div:first-child p, .consumer-plan-panel small { color: var(--muted); font-size: 13px; }
+.consumer-plan-status { display: grid; gap: 3px; }
+.consumer-plan-status span { color: var(--muted); font-size: 13px; }
+.consumer-plan-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.plan-modal-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 18px; background: #070a08d9; }
+.plan-payment-modal { position: relative; display: grid; gap: 13px; width: min(100%, 430px); max-height: min(92vh, 850px); overflow-y: auto; padding: 26px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-raised); }
+.plan-modal-close { position: absolute; top: 15px; right: 15px; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; color: var(--text); background: var(--page-bg); cursor: pointer; }
+.plan-payment-modal h2 { margin: 0; padding-right: 38px; }
+.plan-modal-amount { margin: -6px 0 0; font-size: 28px; font-weight: 750; }
+.plan-modal-amount span { color: var(--muted); font-size: 14px; font-weight: 450; }
+.gcash-qr, .gcash-qr-empty { width: min(100%, 240px); aspect-ratio: 1; justify-self: center; border-radius: var(--radius-sm); }
+.gcash-qr { object-fit: contain; background: white; }
+.gcash-qr-empty { display: grid; place-content: center; gap: 8px; padding: 24px; border: 1px dashed var(--line); color: var(--muted); background: var(--page-bg); text-align: center; font-size: 13px; }
+.gcash-qr-empty strong { color: var(--text); }
+.gcash-recipient { display: grid; gap: 2px; padding: 11px 13px; border-radius: var(--radius-sm); background: var(--page-bg); font-size: 14px; }
+.gcash-recipient span { color: var(--muted); }
+.gcash-steps { display: grid; gap: 8px; margin: 0; padding-left: 21px; font-size: 13px; }
+.plan-payment-note { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .support-plan { display: flex; flex-direction: column; gap: 12px; padding: clamp(20px, 3vw, 32px); }
 .support-plan-premium {
   background: radial-gradient(ellipse at 100% 0, #647e2238 0, transparent 58%), var(--surface);
@@ -128,12 +166,71 @@
 .admin-reviews .admin-review-status.status-rejected { background: #432820; color: #ffc5b5; }
 .admin-reviews .admin-overview-icon { background: var(--page-bg); }
 .admin-reviews .admin-review-actions button { white-space: normal; }
+.admin-gym-create { display: grid; gap: 14px; }
+.admin-gym-create > .admin-section-heading { margin-bottom: 0; }
+.admin-gym-form { width: 100%; max-width: none; margin: 0; align-items: stretch; }
+.admin-gym-form small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.admin-gym-form .admin-gym-submit { justify-self: start; min-height: 46px; }
+.admin-gym-created { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.admin-gym-created svg { flex: none; }
+.admin-gym-created a { font-weight: 700; }
+.business-tagline { color: var(--accent) !important; font-weight: 650; }
+.business-showcase-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.business-showcase-grid article { display: grid; gap: 5px; padding: 14px; border-radius: var(--radius-sm); background: var(--page-bg); }
+.business-showcase-grid h3, .business-showcase-grid p, .business-showcase-grid strong { margin: 0; }
+.business-showcase-grid h3 { font-size: 16px; }
+.business-showcase-grid p { color: var(--muted); font-size: 13px; }
+.business-portfolio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+.business-portfolio-grid figure { margin: 0; overflow: hidden; border-radius: var(--radius-sm); background: var(--page-bg); }
+.business-portfolio-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.business-portfolio-grid figcaption { padding: 8px 10px; color: var(--muted); font-size: 12px; }
+.business-promotions { border-color: var(--accent); }
+.business-promotions article { padding: 12px; border-radius: var(--radius-sm); background: var(--page-bg); }
+.business-promotions article + article { margin-top: 9px; }
+.business-promotions article p { margin: 5px 0; }
+.business-promotions article span { color: var(--accent); font-size: 13px; }
+.business-rank-badge { display: inline-flex; width: fit-content; align-items: center; padding: 3px 8px; border-radius: 999px; background: var(--accent); color: var(--page-bg); font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.business-rank-featured, .business-rank-promoted { position: absolute; top: 12px; left: 12px; z-index: 2; }
+.business-rank-promoted { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+.gym-listing-content .business-rank-badge { margin-block: 2px 5px; }
+.coach-summary .business-rank-badge { margin: -2px 0 6px; }
+.business-growth-tools { display: grid; gap: 16px; }
+.business-growth-tools h2, .business-enhanced-editor h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 19px; }
+.business-growth-tools > .profile-panel, .business-growth-tools .profile-panel { min-width: 0; }
+.business-growth-tools > .profile-panel > p { color: var(--muted); font-size: 13px; }
+.business-metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.business-metric-grid article { display: grid; gap: 4px; padding: 12px; border-radius: var(--radius-sm); background: var(--page-bg); }
+.business-metric-grid span, .business-analytics-comparison span { color: var(--muted); font-size: 12px; }
+.business-metric-grid strong { font-size: 22px; }
+.business-analytics-chart { display: flex; align-items: end; gap: 3px; height: 96px; margin-top: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.business-analytics-chart span { flex: 1; min-width: 2px; border-radius: 3px 3px 0 0; background: var(--accent); opacity: .8; }
+.business-analytics-comparison { display: grid; gap: 3px; margin-top: 10px; }
+.business-promotion-manager .stack-form { display: grid; gap: 10px; margin-top: 14px; }
+.business-promotion-manager .stack-form label { display: grid; gap: 5px; font-size: 13px; }
+.business-promotion-manager .stack-form :is(input, textarea, select) { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text); background: var(--page-bg); font: inherit; }
+.business-promotion-list { display: grid; gap: 8px; margin-top: 14px; }
+.business-promotion-list article { padding: 12px; border-radius: var(--radius-sm); background: var(--page-bg); }
+.business-promotion-list article > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+.business-promotion-list article > div span { color: var(--muted); font-size: 12px; }
+.business-promotion-list article p { margin: 7px 0; font-size: 13px; }
+.business-enhanced-editor { display: grid; gap: 11px; padding-top: 14px; border-top: 1px solid var(--line); }
+.business-enhanced-editor h2 span { color: var(--accent); font: 700 12px Inter, sans-serif; text-transform: uppercase; }
+.business-plan-status { margin-top: 18px; }
+.business-plan-status h2 { margin-top: 0; }
+.business-plan-status p { color: var(--muted); }
+.business-plan-status .support-chip { text-transform: capitalize; }
+.business-subscription-heading { margin-top: 28px; }
 .toast-error > svg { color: #ffb1a5; }
 .toast-info > svg { color: #aacbda; }
 .trainer-message textarea, .availability-row input { background: var(--surface); color: var(--text); border-color: var(--line); }
 .demo-expired { background: #443723; color: #f4d58b; border-color: var(--line); }
 
 @media (min-width: 768px) {
+  .admin-gym-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .business-plan-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .business-plan-card { padding: 26px 22px; }
+  .consumer-plan-panel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .consumer-plan-actions { grid-column: 1 / -1; }
   .support-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   .trainer-workspace-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .partner-layout { grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr); gap: 24px; }

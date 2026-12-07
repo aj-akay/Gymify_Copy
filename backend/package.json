@@ -6,6 +6,9 @@
   "engines": {
     "node": ">=20.19.0"
   },
+  "dependencies": {
+    "nodemailer": "^10.6.4"
+  },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",

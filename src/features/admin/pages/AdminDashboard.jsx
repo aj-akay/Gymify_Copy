@@ -4,6 +4,7 @@ import { Bell, Building2, Check, Clock3, Dumbbell, RefreshCw, X } from 'lucide-r
 import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
+import GymCreateForm from '../components/GymCreateForm';
 
 const trainerFilters = [
   { value: 'pending', label: 'Needs review' },
@@ -39,6 +40,8 @@ function AdminWorkspace({ initialSection, demo }) {
   const [inquiryFilter, setInquiryFilter] = useState('pending');
   const [trainers, setTrainers] = useState([]);
   const [inquiries, setInquiries] = useState([]);
+  const [planRequests, setPlanRequests] = useState([]);
+  const [businessSubscriptions, setBusinessSubscriptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyKey, setBusyKey] = useState('');
@@ -54,6 +57,12 @@ function AdminWorkspace({ initialSection, demo }) {
       memberRequest('/admin/trainers'),
       memberRequest('/admin/partnership-inquiries'),
     ]);
+    const [planResult, subscriptionResult] = await Promise.all([
+      memberRequest('/admin/business-plan-requests'),
+      memberRequest('/admin/business-subscriptions'),
+    ]);
+    const nextPlanRequests = Array.isArray(planResult) ? planResult : [];
+    const nextSubscriptions = Array.isArray(subscriptionResult) ? subscriptionResult : [];
     const nextTrainers = Array.isArray(trainerResult) ? trainerResult : [];
     const nextInquiries = Array.isArray(inquiryResult) ? inquiryResult : [];
     const pendingTrainerIds = new Set(nextTrainers.filter((item) => item.verification_status === 'pending').map((item) => item.user_id));
@@ -70,6 +79,8 @@ function AdminWorkspace({ initialSection, demo }) {
     lastPendingIds.current = { trainers: pendingTrainerIds, inquiries: pendingInquiryIds };
     setTrainers(nextTrainers);
     setInquiries(nextInquiries);
+    setPlanRequests(nextPlanRequests);
+    setBusinessSubscriptions(nextSubscriptions);
     setLastChecked(new Date());
     setError('');
   }, [notify]);
@@ -99,7 +110,8 @@ function AdminWorkspace({ initialSection, demo }) {
   const pendingInquiries = inquiries.filter((item) => ['pending', 'under_review'].includes(item.status)).length;
   const newInquiries = inquiries.filter((item) => item.status === 'pending').length;
   const reviewingInquiries = inquiries.filter((item) => item.status === 'under_review').length;
-  const totalPending = pendingTrainers + pendingInquiries;
+  const pendingPlans = planRequests.filter((item) => item.status === 'pending').length;
+  const totalPending = pendingTrainers + pendingInquiries + pendingPlans;
   const visibleTrainers = useMemo(() => trainers.filter((item) => item.verification_status === trainerFilter), [trainers, trainerFilter]);
   const visibleInquiries = useMemo(() => inquiries.filter((item) => item.status === inquiryFilter), [inquiries, inquiryFilter]);
 
@@ -116,6 +128,31 @@ function AdminWorkspace({ initialSection, demo }) {
       setRefreshing(false);
       setLoading(false);
     }
+  }
+
+  async function reviewPlanPayment(item, decision) {
+    const key = `plan:${item.id}`; setBusyKey(key); setError('');
+    try {
+      await memberRequest(`/admin/business-plan-requests/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { status: decision } });
+      await load({ announce: false });
+      notify(`Payment ${decision}. The business owner was emailed.`, 'success');
+    } catch (e) { setError(e.message || 'Could not review this payment.'); }
+    finally { setBusyKey(''); }
+  }
+
+  async function setSubscriptionCancellation(subscription, cancel) {
+    const label = subscription.display_name || subscription.user_id;
+    const action = cancel ? 'schedule cancellation at the end of the paid period' : 'resume this subscription';
+    if (!window.confirm(`Are you sure you want to ${action} for ${label}?`)) return;
+    const key = `subscription:${subscription.user_id}`; setBusyKey(key); setError('');
+    try {
+      const result = await memberRequest(`/admin/business-subscriptions/${encodeURIComponent(subscription.user_id)}`, {
+        method: 'PATCH', body: { action: cancel ? 'cancel_at_period_end' : 'resume' },
+      });
+      await load({ announce: false });
+      notify(result?.emailDelivery ? 'Subscription updated and the business owner was emailed.' : 'Subscription updated. The owner email could not be sent.', result?.emailDelivery ? 'success' : 'info');
+    } catch (e) { setError(e.message || 'Could not update this subscription.'); }
+    finally { setBusyKey(''); }
   }
 
   async function reviewTrainer(trainer, status) {
@@ -157,13 +194,13 @@ function AdminWorkspace({ initialSection, demo }) {
 
   return <div className="container discovery-page support-page admin-reviews">
     <header className="discovery-heading"><h1>Admin dashboard</h1>
-      <p>Review trainer profiles and respond to gym partnership inquiries.</p></header>
+      <p>Review applications and create approved gym listings.</p></header>
 
     <div className={`admin-notification-bar ${totalPending ? 'has-pending' : 'all-clear'}`} role="status" aria-live="polite">
       <span className="admin-notification-icon"><Bell size={20} aria-hidden="true" /></span>
       <div className="admin-notification-copy">
         <strong>{loading ? 'Checking for new requests…' : error && !lastChecked ? 'Could not check for new requests' : totalPending ? `${totalPending} ${totalPending === 1 ? 'item needs' : 'items need'} your attention` : 'You’re all caught up'}</strong>
-        <span>{loading ? 'Loading the latest submissions.' : `${pendingTrainers} trainer ${pendingTrainers === 1 ? 'profile' : 'profiles'} · ${pendingInquiries} open gym ${pendingInquiries === 1 ? 'inquiry' : 'inquiries'}${lastChecked ? ` · checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`}</span>
+        <span>{loading ? 'Loading the latest submissions.' : `${pendingTrainers} trainer profiles · ${pendingInquiries} open gym inquiries · ${pendingPlans} plan payments${lastChecked ? ` · checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`}</span>
       </div>
       <button className="admin-refresh-button" type="button" onClick={refreshNow} disabled={refreshing || loading}>
         <RefreshCw size={16} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />{refreshing ? 'Checking…' : 'Refresh'}
@@ -176,6 +213,8 @@ function AdminWorkspace({ initialSection, demo }) {
       <button type="button" className={section === 'overview' ? 'active' : ''} aria-pressed={section === 'overview'} onClick={() => setSection('overview')}>Overview</button>
       <button type="button" className={section === 'trainers' ? 'active' : ''} aria-pressed={section === 'trainers'} onClick={() => setSection('trainers')}>Trainer profiles <span>{pendingTrainers}</span></button>
       <button type="button" className={section === 'inquiries' ? 'active' : ''} aria-pressed={section === 'inquiries'} onClick={() => setSection('inquiries')}>Gym inquiries <span>{pendingInquiries}</span></button>
+      <button type="button" className={section === 'gyms' ? 'active' : ''} aria-pressed={section === 'gyms'} onClick={() => setSection('gyms')}>Create gym profile</button>
+      <button type="button" className={section === 'plans' ? 'active' : ''} aria-pressed={section === 'plans'} onClick={() => setSection('plans')}>Plan payments <span>{pendingPlans}</span></button>
     </nav>
 
     {section === 'overview' && <section className="admin-overview" aria-labelledby="admin-overview-title">
@@ -191,8 +230,31 @@ function AdminWorkspace({ initialSection, demo }) {
           <p>Gym partnership inquiries</p><strong>{pendingInquiries}</strong><small>{pendingInquiries ? `${newInquiries} new · ${reviewingInquiries} under review` : 'No inquiries waiting'}</small>
           <button type="button" className="text-link" onClick={() => setSection('inquiries')}>View inquiries <span aria-hidden="true">→</span></button>
         </article>
+        <article className="admin-overview-card"><span className="admin-overview-icon"><Bell size={20} aria-hidden="true" /></span><p>Business plan payments</p><strong>{pendingPlans}</strong><small>{pendingPlans ? 'Verify GCash references' : 'No payments waiting'}</small><button type="button" className="text-link" onClick={() => setSection('plans')}>Review payments <span aria-hidden="true">→</span></button></article>
       </div>
       <p className="admin-refresh-note"><Clock3 size={15} aria-hidden="true" /> New items refresh automatically while this page is open.</p>
+    </section>}
+
+    {section === 'gyms' && <GymCreateForm />}
+
+    {section === 'plans' && <section aria-labelledby="admin-plan-payments-title"><div className="admin-section-heading"><div><h2 id="admin-plan-payments-title">Business plan payments and subscriptions</h2><p>Approving a new verified payment renews or starts the plan for 30 days. Cancellation keeps the current benefits active until the paid-through date. Owners receive email updates.</p></div></div>
+      {loading ? <p role="status">Loading payment requests…</p> : !planRequests.length ? <div className="admin-review-empty"><h2>No business plan payments yet.</h2><p>Submitted requests will appear here for manual review.</p></div> : <div className="admin-review-list">{planRequests.map((item) => <article className="admin-review-card" key={item.id}>
+        <div className="admin-review-heading"><div className="admin-review-avatar"><Building2 size={23} aria-hidden="true" /></div><div><span className={`admin-review-status status-${item.status}`}>{item.status}</span><h3>{item.tier} · ₱{Number(item.amount).toLocaleString()}</h3><p>Submitted {formatDate(item.submitted_at)}</p></div></div>
+        <div className="admin-review-details"><div><strong>Business account</strong><span>{item.display_name || item.user_id}</span></div><div><strong>Email</strong>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : <span>Unavailable</span>}</div><div><strong>GCash reference</strong><span>{item.payment_reference}</span></div></div>
+        {item.status === 'pending' && <div className="admin-review-actions"><button className="button" disabled={Boolean(busyKey)} onClick={() => reviewPlanPayment(item, 'approved')}>{busyKey === `plan:${item.id}` ? 'Updating…' : 'Verify & activate'}</button><button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewPlanPayment(item, 'declined')}>Decline payment</button></div>}
+      </article>)}</div>}
+      <div className="admin-section-heading business-subscription-heading"><div><h2>Active business subscriptions</h2><p>Schedule cancellation at the end of a paid period or resume a scheduled cancellation.</p></div></div>
+      {loading ? <p role="status">Loading active subscriptions…</p> : !businessSubscriptions.length ? <div className="admin-review-empty"><h2>No active subscriptions.</h2><p>Verified Better and Best plans appear here.</p></div> : <div className="admin-review-list">{businessSubscriptions.map((subscription) => {
+        const key = `subscription:${subscription.user_id}`;
+        const active = subscription.status === 'active' && new Date(subscription.current_period_end) > new Date();
+        return <article className="admin-review-card" key={subscription.user_id}>
+          <div className="admin-review-heading"><div className="admin-review-avatar"><Building2 size={23} aria-hidden="true" /></div><div><span className={`admin-review-status ${subscription.cancel_at_period_end ? 'status-pending' : 'status-approved'}`}>{subscription.cancel_at_period_end ? 'Cancellation scheduled' : 'Active'}</span><h3>{subscription.display_name} · {subscription.tier}</h3><p>Paid through {formatDate(subscription.current_period_end)}</p></div></div>
+          <div className="admin-review-details"><div><strong>Email</strong>{subscription.email ? <a href={`mailto:${subscription.email}`}>{subscription.email}</a> : <span>Unavailable</span>}</div><div><strong>Renewal</strong><span>{subscription.cancel_at_period_end ? 'Will end after current period' : 'Manual · requires verified payment'}</span></div></div>
+          {active && <div className="admin-review-actions">{subscription.cancel_at_period_end
+            ? <button className="button" disabled={Boolean(busyKey)} onClick={() => setSubscriptionCancellation(subscription, false)}>{busyKey === key ? 'Updating…' : 'Resume subscription'}</button>
+            : <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => setSubscriptionCancellation(subscription, true)}>{busyKey === key ? 'Updating…' : 'Cancel at period end'}</button>}</div>}
+        </article>;
+      })}</div>}
     </section>}
 
     {section === 'trainers' && <section aria-labelledby="admin-trainers-title">

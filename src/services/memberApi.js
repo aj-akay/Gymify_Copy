@@ -29,7 +29,7 @@ export function safeReturnPath(value) {
   if (value === '/' || value === '/compare?tab=coaches' || value === '/trainers?tab=favorites') return value;
   // Allow only known in-app destinations. Route guards still enforce account roles.
   return typeof value === 'string'
-    && /^\/(compare|saved|plans|trainer\/dashboard|admin(?:\/(?:trainers|inquiries))?|trainers(?:\/[a-z0-9-]+)?|gyms(?:\/[a-z0-9-]+)?)$/.test(value)
+    && /^\/(compare|saved|plans|trainer\/dashboard|gym\/dashboard|admin(?:\/(?:trainers|inquiries|gyms))?|trainers(?:\/[a-z0-9-]+)?|gyms(?:\/[a-z0-9-]+)?)$/.test(value)
     ? value
     : '/gyms';
 }

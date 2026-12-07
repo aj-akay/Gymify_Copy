@@ -14,6 +14,7 @@ import MemberGate from './features/auth/components/MemberGate';
 import Home from './features/gyms/pages/Home';
 import Directory from './features/gyms/pages/Directory';
 import Detail from './features/gyms/pages/Detail';
+import GymPartnerDashboard from './features/gyms/pages/GymPartnerDashboard';
 import Compare from './features/gyms/pages/Compare';
 import Saved from './features/gyms/pages/Saved';
 import Partners from './features/partners/pages/Partners';
@@ -96,9 +97,11 @@ function AppRoutes() {
         <Route path="/trainers" element={<Trainers />} />
         <Route path="/trainers/:id" element={<TrainerDetail />} />
         <Route path="/trainer/dashboard" element={<MemberGate title="Your trainer space."><TrainerDashboard /></MemberGate>} />
+        <Route path="/gym/dashboard" element={<MemberGate title="Your gym business space."><GymPartnerDashboard /></MemberGate>} />
         <Route path="/admin" element={<MemberGate title="Admin dashboard."><AdminDashboard /></MemberGate>} />
         <Route path="/admin/trainers" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="trainers" /></MemberGate>} />
         <Route path="/admin/inquiries" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="inquiries" /></MemberGate>} />
+        <Route path="/admin/gyms" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="gyms" /></MemberGate>} />
         <Route path="/plans" element={<Plans />} />
         <Route path="/login" element={<AuthPage key="login" />} />
         <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />

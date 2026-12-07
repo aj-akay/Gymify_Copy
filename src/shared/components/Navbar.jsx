@@ -101,6 +101,7 @@ export default function Navbar() {
           <Link to="/trainers?tab=favorites">Coach favorites</Link>
           <Link to="/plans">Plans</Link>
           {user?.role === 'trainer' && <Link to="/trainer/dashboard">Trainer dashboard</Link>}
+          {user?.role === 'gym_partner' && <Link to="/gym/dashboard">Gym owner dashboard</Link>}
           {user?.role === 'admin' && <Link to="/admin">Admin dashboard</Link>}
           <Link to="/partners">{user?.role === 'gym_partner' ? 'Gym partnership information' : 'For gym owners'}</Link>
           {import.meta.env.DEV && demo && <>
