@@ -7,7 +7,8 @@ The frontend Supabase client uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_AN
 ## Feature behavior
 
 - Gym discovery and trainer discovery are public. Gym catalogue entries are still sample records until verified and replaced.
-- Compare and saved gyms require a signed-in account. Saved gyms persist in Supabase; comparison is session-local.
+- Gym and coach comparison require a signed-in account. Up to three of each can be compared per app session. Selected comparisons reset on reload.
+- Saved gyms persist in Supabase. Coach favorites are temporarily stored in browser local storage under the signed-in account ID. They are available only in the same browser profile and origin, and clearing site data removes them. They are not synchronized to Supabase or other devices. If browser storage is blocked, changes are available only in memory.
 - Trainer signup creates a pending profile. Only verified/approved profiles appear publicly. Contact details and weekly availability are private until an accepted connection.
 - Free gym-goer accounts can create 5 combined trainer connection/session requests per month. Active Premium users can create 20. Session requests require an accepted connection and fit the trainer's available schedule.
 - Gym partnership inquiries are public and consent-based. An inquiry does not create an account or grant access. Admins review inquiries and trainer profiles in `/admin`; gym-partner access is assigned only after a partner user and gym record exist.
@@ -17,6 +18,18 @@ The frontend Supabase client uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_AN
 
 Copy `.env.example` to `.env.local` and `backend/.env.example` to `backend/.env`. Account services require the browser Supabase URL/key and a correctly configured server API. Inquiry submissions remain in preview mode until `VITE_INQUIRY_API_ENABLED=true` is set at build time.
 
-Before public launch, apply both Supabase migrations, set auth redirect URLs, configure PayMongo test/live keys and the signed `checkout_session.payment.paid` webhook, replace sample listings, and test email verification/recovery, role-based access, inquiry review, trainer approval, quota enforcement, session overlap handling, checkout, and webhook retries.
+## Frontend handover
+
+The redesign covers desktop and mobile Explore, gym and coach discovery and profiles, gym and coach comparison, saved gyms, browser-local coach favorites, onboarding, email authentication, Plans, trainer scheduling and requests, and the partner and admin review interfaces. [Windows setup and demo instructions](../README.md#local-development) are in the README.
+
+Google and Apple sign-in are unavailable until the providers are configured and integrated. Gym availability and coach ratings, session pricing, and separate qualifications are not supplied by the public API. The partner account can reach partnership information and inquiries. It has no listing-management screen. Production may show sample gym records from Supabase until the team replaces them with verified listings. Those records are identified separately from the development demo fixtures.
+
+### Staging integration checklist
+
+1. Apply all four Supabase migrations in order, including trainer avatar storage. Set the public and server environment variables, allow the exact app origin, and verify `/api/v1/health`. Confirm production never falls back to demo data when the API fails.
+2. Exercise gym-goer and trainer signup, verification and recovery email delivery, callback URLs, sign-in return paths, sign-out, and role restrictions for guest, gym-goer, trainer, partner, and administrator accounts.
+3. Verify search and filtering with live listings, save and unsave gyms across reloads, and check the comparison limit. Check trainer approval, photo uploads, multiple intervals on the same day, and contact and schedule visibility before and after connection acceptance. Verify quota, availability, and session overlap enforcement.
+4. Enable the inquiry API only in an environment intended to receive submissions. Check consent validation, inquiry status transitions, trainer approval persistence, and Resend delivery.
+5. Use PayMongo test mode to exercise checkout, cancellation, the return page, signed webhook confirmation and retries, and activation or extension of Premium. Verify the plan changes after server confirmation.
 
 See the root [README](../README.md) for deployment steps and [backend reference](../backend/README.md) for the routes and data model.

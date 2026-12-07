@@ -3,6 +3,13 @@ export const API_BASE_URL = (
   || (import.meta.env.DEV || import.meta.env.VITE_GITHUB_PAGES !== 'true' ? '/api/v1' : '')
 ).replace(/\/+$/, '');
 
+const unavailable = 'This service is temporarily unavailable. Please try again.';
+const validationCodes = new Set([
+  'INVALID_INPUT', 'INVALID_AVAILABILITY', 'UNAVAILABLE_TIME', 'CONSENT_REQUIRED',
+  'CONNECTION_REQUIRED', 'CONNECTION_EXISTS', 'REQUEST_NOT_PENDING', 'SESSION_TIME_TAKEN',
+  'REQUEST_LIMIT_REACHED', 'INQUIRY_LIMIT_REACHED',
+]);
+
 class ApiError extends Error {
   constructor(message, status, code) {
     super(message);
@@ -12,39 +19,43 @@ class ApiError extends Error {
   }
 }
 
-export async function fetchApi(path, { signal } = {}) {
-  if (!API_BASE_URL) {
-    throw new Error('Set VITE_API_BASE_URL to a hosted GYMIFY API URL before building for GitHub Pages.');
+function requestError(method, path, status, details) {
+  const code = details?.code;
+  if (import.meta.env.DEV) {
+    console.warn('GYMIFY API request failed', { method, path: path.split('?')[0], status, code, detail: details?.message });
   }
+  let message = unavailable;
+  if (status >= 400 && status < 500) {
+    if (validationCodes.has(code) && typeof details.message === 'string') message = details.message;
+    else if (status === 401) message = 'Please sign in to continue.';
+    else if (status === 403) message = 'You don’t have access to this feature.';
+    else if (status === 404) message = 'We couldn’t find what you requested.';
+    else if (status === 429) message = 'Too many requests. Please wait and try again.';
+    else message = 'We couldn’t complete your request. Please check your details and try again.';
+  }
+  return new ApiError(message, status, code);
+}
+
+export async function fetchApi(path, { method = 'GET', headers, body, signal, member = false } = {}) {
+  if (!__GYMIFY_DEMO__ && !API_BASE_URL) throw requestError(method, path, undefined, { message: 'API base URL is missing.' });
 
   let response;
+  let payload;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { signal });
+    if (__GYMIFY_DEMO__) {
+      const { demoResponse } = await import('../demo/api');
+      response = demoResponse(path, { method, body, signal, member });
+    } else {
+      response = await fetch(API_BASE_URL + path, { method, headers, body, signal });
+    }
+    payload = await response.json();
   } catch (error) {
     if (error.name === 'AbortError') throw error;
-    throw new Error('Could not reach the GYMIFY API. Check that the backend is running and try again.');
+    throw requestError(method, path, response?.status, error);
   }
-
-  let body;
-  try {
-    body = await response.json();
-  } catch {
-    const isLocalDev = import.meta.env.DEV && API_BASE_URL === '/api/v1';
-    if (isLocalDev) {
-      throw new Error('The GYMIFY API is not responding. Start the API and frontend together with `npm run dev`, then configure Supabase in `backend/.env`.');
-    }
-    throw new Error('The GYMIFY API returned an invalid response. Check that VITE_API_BASE_URL points to the API, not the frontend site.');
+  if (!response.ok) throw requestError(method, path, response.status, payload?.error);
+  if (!payload || !Object.hasOwn(payload, 'data')) {
+    throw requestError(method, path, response.status, { message: 'The response is missing its data field.' });
   }
-
-  if (!response.ok) {
-    throw new ApiError(
-      body.error?.message || `The GYMIFY API request failed (${response.status}).`,
-      response.status,
-      body.error?.code,
-    );
-  }
-  if (!Object.hasOwn(body, 'data')) {
-    throw new Error('The GYMIFY API response is missing its data.');
-  }
-  return body.data;
+  return payload.data;
 }

@@ -12,28 +12,45 @@ GYMIFY is a gym and trainer discovery app for Naga City, Philippines. The produc
 
 ## Local development
 
-Requirements: Node.js 20.19 or newer and pnpm 9.
+Requirements: Node.js 20.19 or newer and pnpm 9.15.9. On Windows, use the `.cmd` shims in PowerShell. If `pnpm.cmd` is unavailable, run `npm.cmd install --global pnpm@9.15.9`.
 
 ```powershell
-Copy-Item .env.example .env.local
-Copy-Item backend/.env.example backend/.env
-corepack pnpm install
-corepack pnpm dev
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+pnpm.cmd install --frozen-lockfile
 ```
 
-If `corepack` is not available, install pnpm 9 with `npm install --global pnpm@9`. Set the Supabase and PayMongo values in `backend/.env`; set the Supabase public URL and anon key in `.env.local`. Keep the service-role key and PayMongo secrets only in `backend/.env`. The frontend starts at `http://localhost:5173` and the API at `http://localhost:4000`. Gym data and account features need a configured Supabase project and the schema migrations below.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`. Keep service-role, PayMongo, and Resend secrets on the server. For same-origin development, leave `VITE_API_BASE_URL` blank. Start both services with `pnpm.cmd dev`. The frontend runs at `http://localhost:5173` and the API at `http://localhost:4000`.
 
 Useful commands:
 
-```sh
-corepack pnpm build
-corepack pnpm backend:test
+```powershell
+pnpm.cmd build
+pnpm.cmd exec node scripts/check-frontend.mjs
+pnpm.cmd backend:test
 ```
+
+## Development demo
+
+To preview the frontend without Supabase or Express, add `VITE_DEMO_MODE=true` to the Git-ignored `.env.development.local` at the repo root. Start or restart Vite from PowerShell:
+
+```powershell
+pnpm.cmd dev:frontend
+```
+
+Open `http://localhost:5173`. Look for the **Development demo** banner. The preview starts signed in as a simulated gym-goer. Use the account menu to sign out, or **Use demo account** to sign back in. Explore, directories, profiles, filters, sorting, favorites, and comparisons use local sample listings. Coach Dane has a simulated accepted connection for previewing private contact and weekly availability. New coach requests stay in memory until reload. Demo gym saves and coach favorites use separate browser storage, while comparison selections reset on reload. Payments and live inquiries are unavailable in this preview.
+
+Use **Preview account screens** or **Reset demo onboarding** in the account menu to review the auth forms and intro. The demo account can be signed out to check the guest experience. Use sample values in demo forms. The preview does not send verification or recovery emails or change real passwords.
+
+Use **Preview role** in the account menu to inspect the trainer or administrator dashboard, or switch back to a gym-goer or gym partner. Trainer edits and admin review updates affect only the current demo session. Demo photo uploads, payments, and email delivery are disabled.
+
+To return to real services, remove the flag or set it to `false` and restart Vite. The flag defaults to off and is ignored by production builds. The preview never activates in response to an API failure.
 
 ## Set up Supabase
 
 1. Create a Supabase project and keep its database password in a password manager.
 2. In **SQL Editor**, run [`supabase/migrations/20261106000000_initial_schema.sql`](./supabase/migrations/20261106000000_initial_schema.sql). It creates the schema, Row Level Security policies, signup trigger, RPCs, and six sample gyms. For future schema changes, add a new migration rather than editing an already-applied migration.
+   Apply [the trainer avatar storage migration](./supabase/migrations/20261117000000_trainer_avatar_storage.sql) to enable profile photo uploads.
 3. To enable Premium payments, also run [`supabase/migrations/20261118000000_paymongo_premium_checkout.sql`](./supabase/migrations/20261118000000_paymongo_premium_checkout.sql).
 4. Run [`supabase/migrations/20261119000000_gym_inquiry_review_status.sql`](./supabase/migrations/20261119000000_gym_inquiry_review_status.sql) to enable the `under_review` status for gym-owner inquiries.
 5. In **Authentication → URL Configuration**, set the Site URL to your production app and add the exact local and production callback URLs, including `/login` and `/reset-password`.

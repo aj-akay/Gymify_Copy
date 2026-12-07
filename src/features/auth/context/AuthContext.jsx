@@ -1,10 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { memberApiEnabled, memberRequest } from '../../../services/memberApi';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { memberApiEnabled, memberRequest, safeReturnPath } from '../../../services/memberApi';
 import { supabase } from '../../../lib/supabase';
 import { useToast } from '../../../shared/contexts/ToastContext';
+import { saveEmailReturn } from '../authLinks';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
+
+const DemoAuthProvider = __GYMIFY_DEMO__
+  ? lazy(() => import('../../../demo/DemoAuthProvider'))
+  : null;
 
 function authRedirectUrl(path) {
   if (import.meta.env.VITE_GITHUB_PAGES === 'true') {
@@ -14,15 +19,34 @@ function authRedirectUrl(path) {
 }
 
 export function AuthProvider({ children }) {
+  if (DemoAuthProvider) return <Suspense fallback={<p className="container page" role="status">Loading demo preview…</p>}>
+    <DemoAuthProvider context={AuthContext}>{children}</DemoAuthProvider>
+  </Suspense>;
+  return <SupabaseAuthProvider>{children}</SupabaseAuthProvider>;
+}
+
+function SupabaseAuthProvider({ children }) {
   const notify = useToast();
   const [user, setUser] = useState(null);
   const [subscription, setSubscription] = useState({ tier: 'free', status: 'free', current_period_end: null });
   const [loading, setLoading] = useState(memberApiEnabled);
   const [error, setError] = useState('');
+  const sessionIdentity = useRef({ id: null });
+
+  const setSessionIdentity = useCallback((id) => {
+    if (sessionIdentity.current.id === id) return;
+    sessionIdentity.current = { id };
+    setUser(null);
+    setSubscription({ tier: 'free', status: 'free', current_period_end: null });
+    setError('');
+  }, []);
 
   const refreshAccount = useCallback(async (accessToken, signal) => {
+    const identity = sessionIdentity.current;
     const data = await memberRequest('/me', { accessToken, signal });
-    if (!data.user || typeof data.user.id !== 'string') throw new Error('Invalid account response.');
+    // A slow response must never restore the account after sign-out or a session change.
+    if (signal?.aborted || sessionIdentity.current !== identity) throw new DOMException('Session changed', 'AbortError');
+    if (!identity.id || data?.user?.id !== identity.id) throw new Error('Could not verify your account.');
     setUser(data.user);
     setSubscription(data.subscription || { tier: 'free', status: 'free', current_period_end: null });
     return data.user;
@@ -30,59 +54,51 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!supabase) return undefined;
-    let active = true;
-    const load = async (session) => {
-      if (!session) {
-        setUser(null);
-        setSubscription({ tier: 'free', status: 'free', current_period_end: null });
+    let controller;
+    const load = async (session, signal) => {
+      if (!session?.user?.id) {
         setLoading(false);
         return;
       }
       try {
-        await refreshAccount(session.access_token);
-        if (active) setError('');
+        await refreshAccount(session.access_token, signal);
+        if (!signal.aborted) setError('');
       } catch (e) {
-        if (active && e.name !== 'AbortError') {
+        if (!signal.aborted && e.name !== 'AbortError') {
           const message = e.message || 'Could not load your account. Please sign in again.';
           setError(message);
           notify(message, 'error');
         }
       } finally {
-        if (active) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
     const { data: { subscription: authSubscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      void load(session);
-    });
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (sessionError) throw sessionError;
-      return load(data.session);
-    }).catch((e) => {
-      if (active) {
-        const message = 'Could not check your session. Please sign in again.';
-        setError(message);
-        notify(message, 'error');
-      }
-      console.error('Could not restore the GYMIFY session:', e);
-      if (active) setLoading(false);
+      controller?.abort();
+      controller = new AbortController();
+      const id = session?.user?.id || null;
+      if (id && sessionIdentity.current.id !== id) setLoading(true);
+      setSessionIdentity(id);
+      void load(session, controller.signal);
     });
     return () => {
-      active = false;
+      controller?.abort();
       authSubscription.unsubscribe();
     };
-  }, [refreshAccount, notify]);
+  }, [refreshAccount, notify, setSessionIdentity]);
 
   async function login(email, password) {
     if (!supabase) throw new Error('Set the Supabase URL and public key to connect account services.');
     const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
     if (loginError) throw loginError;
-    const { data } = await supabase.auth.getSession();
-    const sessionUser = await refreshAccount(data.session?.access_token);
-    if (!sessionUser) throw new Error('No session was returned. Please try signing in again.');
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !data.session?.user?.id) throw new Error('Could not check your session. Try signing in again.');
+    setSessionIdentity(data.session.user.id);
+    await refreshAccount(data.session.access_token);
     setError('');
   }
 
-  async function register({ name, email, password, role }) {
+  async function register({ name, email, password, role, next }) {
     if (!supabase) throw new Error('Set the Supabase URL and public key to connect account services.');
     const { error: signupError } = await supabase.auth.signUp({
       email,
@@ -93,14 +109,16 @@ export function AuthProvider({ children }) {
       },
     });
     if (signupError) throw signupError;
+    saveEmailReturn('verification', safeReturnPath(next));
   }
 
-  async function recoverPassword(email) {
+  async function recoverPassword(email, next) {
     if (!supabase) throw new Error('Set the Supabase URL and public key to connect account services.');
     const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: authRedirectUrl('/reset-password'),
     });
     if (recoveryError) throw recoveryError;
+    saveEmailReturn('recovery', safeReturnPath(next));
   }
 
   async function updatePassword(password) {
@@ -113,8 +131,7 @@ export function AuthProvider({ children }) {
     if (!supabase) return;
     const { error: logoutError } = await supabase.auth.signOut();
     if (logoutError) throw logoutError;
-    setUser(null);
-    setSubscription({ tier: 'free', status: 'free', current_period_end: null });
+    setSessionIdentity(null);
   }
 
   return <AuthContext.Provider value={{ user, subscription, loading, error, login, register, recoverPassword, updatePassword, refreshAccount, logout, enabled: memberApiEnabled }}>

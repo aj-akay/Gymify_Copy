@@ -14,7 +14,7 @@ export function GymsProvider({ children }) {
     setLoading(true);
     setError('');
     fetchApi('/gyms', { signal: controller.signal }).then(data => {
-      if (!Array.isArray(data)) throw new Error('The gym API returned an unexpected result.');
+      if (!Array.isArray(data)) throw new Error('Gym listings are temporarily unavailable.');
       setGyms(data);
     }).catch(e => {
       if (e.name !== 'AbortError') {

@@ -1,11 +1,24 @@
 import { useContext } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, Check, Clock3, Dumbbell, MapPin, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Clock3, Dumbbell, Image, MapPin, Plus } from 'lucide-react';
 import { useGyms } from '../context/GymsContext';
 import { CompareContext } from '../context/CompareContext';
 import { money } from '../data/gyms';
 import SaveGymButton from '../components/SaveGymButton';
-import SampleNote from '../components/SampleNote.jsx';
+import SampleNote from '../components/SampleNote';
+
+function FeatureList({ title, items, Icon }) {
+  return <section className="profile-panel">
+    <h2><Icon size={19} aria-hidden="true" /> {title}</h2>
+    {items?.length
+      ? <ul className="detail-feature-list">{items.map((item) => <li key={item}><Check size={16} aria-hidden="true" />{item}</li>)}</ul>
+      : <p className="detail-muted">Details aren’t listed yet.</p>}
+  </section>;
+}
+
+function Rate({ label, amount }) {
+  return <div className="rate-line"><dt>{label}</dt><dd>{Number.isFinite(amount) ? money(amount) : 'Not listed'}</dd></div>;
+}
 
 export default function Detail() {
   const { gyms } = useGyms();
@@ -13,82 +26,64 @@ export default function Detail() {
   const gym = gyms.find((item) => item.id === id);
   const { selected, toggle } = useContext(CompareContext);
 
-  if (!gym) return <div className="container page empty"><h1>Gym not found</h1><Link className="button" to="/gyms">Explore gyms</Link></div>;
+  if (!gym) return <div className="container discovery-page empty"><h1>Gym not found</h1><Link className="button" to="/gyms">Explore gyms</Link></div>;
 
-  const isCompared = selected.includes(gym.id);
-  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${gym.area}, Naga City Philippines`)}`;
+  const compared = selected.includes(gym.id);
+  const destination = gym.sample ? gym.area : gym.address || gym.area;
+  const mapUrl = destination ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destination + ', Naga City, Philippines') : null;
 
-  return <div className="container page gym-detail-page">
-    <Link className="text-link back" to="/gyms"><ArrowLeft size={17} /> All gyms</Link>
-    <SampleNote gyms={[gym]} />
-
-    <header className="detail-heading">
-      <div className="detail-title">
-        <span className="eyebrow">{gym.category} <span aria-hidden="true">·</span> {gym.sample ? 'SAMPLE LISTING' : 'GYMIFY LISTING'}</span>
+  return <div className="container discovery-page profile-page">
+    <Link className="text-link profile-back" to="/gyms"><ArrowLeft size={17} /> All gyms</Link>
+    <header className="discovery-heading profile-heading">
+      <div>
+        {gym.category && <span className="profile-category">{gym.category}</span>}
         <h1>{gym.name}</h1>
-        <p className="detail-area"><MapPin size={17} aria-hidden="true" /> {gym.area}, Naga City</p>
+        {gym.area && <p>{gym.area}</p>}
       </div>
-      <div className="detail-actions">
+      <div className="profile-actions">
         <SaveGymButton gym={gym} />
-        <button className="button button-secondary" type="button" aria-pressed={isCompared} onClick={() => toggle(gym.id)}>
-          {isCompared ? <Check size={17} /> : <Plus size={17} />}
-          {isCompared ? 'Added to comparison' : 'Add to comparison'}
+        <button className="button button-secondary" type="button" aria-pressed={compared} onClick={() => toggle(gym.id)}>
+          {compared ? <Check size={17} /> : <Plus size={17} />} {compared ? 'Remove from comparison' : 'Add to comparison'}
         </button>
+        {compared && <Link className="text-link" to="/compare">View comparison <ArrowUpRight size={15} /></Link>}
       </div>
     </header>
+    <SampleNote gyms={[gym]} />
 
-    <figure className="detail-figure">
-      <img className="detail-photo" src={gym.image} alt={gym.sample ? 'Illustrative stock gym photo; not the actual venue' : `Gym interior at ${gym.name}`} />
-      <figcaption className="caption">{gym.sample ? 'Illustrative stock photo; it does not depict this venue.' : 'Gym photo.'}</figcaption>
-    </figure>
-
-    <div className="detail-grid">
-      <div className="detail-main">
-        <section className="detail-section detail-about" aria-labelledby="about-title">
-          <span className="eyebrow">ABOUT THIS GYM</span>
-          <h2 id="about-title">Room for your next chapter.</h2>
-          <p>{gym.description}</p>
-        </section>
-
-        <div className="detail-info-grid">
-          <section className="detail-info-card" aria-labelledby="equipment-title">
-            <div className="detail-section-heading"><span className="detail-icon"><Dumbbell size={18} /></span><h2 id="equipment-title">Equipment</h2></div>
-            {gym.equipment.length
-              ? <ul className="detail-feature-list">{gym.equipment.map((item) => <li key={item}><Check size={16} aria-hidden="true" />{item}</li>)}</ul>
-              : <p className="detail-muted">Equipment details are not listed yet.</p>}
-          </section>
-          <section className="detail-info-card" aria-labelledby="amenities-title">
-            <div className="detail-section-heading"><span className="detail-icon"><Check size={18} /></span><h2 id="amenities-title">Amenities</h2></div>
-            {gym.amenities.length
-              ? <ul className="detail-feature-list">{gym.amenities.map((item) => <li key={item}><Check size={16} aria-hidden="true" />{item}</li>)}</ul>
-              : <p className="detail-muted">Amenity details are not listed yet.</p>}
-          </section>
+    <div className="profile-layout">
+      <div className="profile-stack">
+        <figure className="profile-gym-photo">
+          {gym.image ? <img src={gym.image} alt={gym.sample ? 'Illustrative stock gym photo' : gym.name} />
+            : <div className="profile-no-photo"><Image size={32} aria-hidden="true" /> No gym photo available</div>}
+          {gym.image && gym.sample && <figcaption>Illustrative photo</figcaption>}
+        </figure>
+        <section className="profile-panel"><h2>Overview</h2><p>{gym.description || 'This gym hasn’t provided an overview yet.'}</p></section>
+        <div className="profile-feature-grid">
+          <FeatureList title="Equipment" items={gym.equipment} Icon={Dumbbell} />
+          <FeatureList title="Facilities and amenities" items={gym.amenities} Icon={Check} />
         </div>
-
-        <section className="detail-info-card detail-location-card" aria-labelledby="location-title">
-          <div className="detail-section-heading"><span className="detail-icon"><MapPin size={18} /></span><h2 id="location-title">Location & hours</h2></div>
-          <div className="detail-info-row"><MapPin size={18} aria-hidden="true" /><div><strong>Address</strong><p>{gym.address}</p></div></div>
-          <div className="detail-info-row"><Clock3 size={18} aria-hidden="true" /><div><strong>Hours</strong><p>{gym.hours}</p></div></div>
-          <a className="text-link detail-map-link" href={mapUrl} target="_blank" rel="noreferrer">
-            {gym.sample ? 'Explore this sample area on Google Maps' : 'Open area in Google Maps'} <ArrowUpRight size={17} />
-          </a>
-          {gym.sample && <p className="detail-muted detail-location-note">Map search shows the area only; a verified gym address is not available.</p>}
+      </div>
+      <div className="profile-stack">
+        <section className="profile-panel">
+          <h2>{gym.sample ? 'Sample membership rates' : 'Membership rates'}</h2>
+          <dl className="profile-rates"><Rate label="Monthly membership" amount={gym.monthly} /><Rate label="Day pass" amount={gym.day} /></dl>
+          {gym.sample ? <p className="detail-muted">Illustrative prices. Membership and booking are unavailable for this sample.</p>
+            : <p className="detail-muted">Confirm current rates directly with the gym.</p>}
+        </section>
+        <section className="profile-panel">
+          <h2><MapPin size={19} aria-hidden="true" /> Location and contact</h2>
+          <p>{gym.address || gym.area || 'Address not listed.'}</p>
+          {mapUrl && <a className="text-link" href={mapUrl} target="_blank" rel="noreferrer">
+            {gym.sample ? 'Open sample area on Google Maps' : 'Open in Google Maps'} <ArrowUpRight size={16} />
+          </a>}
+          {gym.contactUrl ? <a className="button button-secondary profile-contact" href={gym.contactUrl} target="_blank" rel="noreferrer">Contact gym <ArrowUpRight size={16} /></a>
+            : <p className="detail-muted">Contact information isn’t listed.</p>}
+        </section>
+        <section className="profile-panel">
+          <h2><Clock3 size={19} aria-hidden="true" /> Operating hours</h2>
+          <p className="profile-hours">{gym.hours || 'Operating hours aren’t listed.'}</p>
         </section>
       </div>
-
-      <aside className="rates" aria-labelledby="rates-title">
-        <span className="eyebrow">{gym.sample ? 'SAMPLE RATES' : 'MEMBERSHIP RATES'}</span>
-        <h2 id="rates-title">Membership</h2>
-        <div className="rate-line"><div><span>Monthly membership</span><small>Recurring access</small></div><strong>{money(gym.monthly)}</strong></div>
-        <div className="rate-line"><div><span>Day pass</span><small>Single-day access</small></div><strong>{money(gym.day)}</strong></div>
-        <p className="rates-note">{gym.sample ? 'Illustrative prices only. No membership or booking is available through this demo.' : 'Rates may change. Confirm current prices directly with the gym.'}</p>
-        <div className="rates-contact">
-          <h3>Contact the gym</h3>
-          {gym.contactUrl
-            ? <a className="button" href={gym.contactUrl} target="_blank" rel="noreferrer">Contact gym <ArrowUpRight size={17} /></a>
-            : <p>Contact details are not available for this listing yet.</p>}
-        </div>
-      </aside>
     </div>
   </div>;
 }

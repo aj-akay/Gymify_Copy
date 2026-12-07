@@ -24,7 +24,15 @@ function formatDate(value) {
 }
 
 export default function AdminDashboard({ initialSection = 'overview' }) {
-  const { user } = useAuth();
+  const { user, demo } = useAuth();
+  if (user?.role !== 'admin') {
+    return <div className="container discovery-page support-page"><header className="discovery-heading"><h1>Admin access required</h1>
+      <p>This page is available to GYMIFY administrators.</p></header><Link className="button button-secondary support-action" to="/">Return to GYMIFY</Link></div>;
+  }
+  return <AdminWorkspace key={user.id} initialSection={initialSection} demo={demo} />;
+}
+
+function AdminWorkspace({ initialSection, demo }) {
   const notify = useToast();
   const [section, setSection] = useState(initialSection);
   const [trainerFilter, setTrainerFilter] = useState('pending');
@@ -67,10 +75,6 @@ export default function AdminDashboard({ initialSection = 'overview' }) {
   }, [notify]);
 
   useEffect(() => {
-    if (user?.role !== 'admin') {
-      setLoading(false);
-      return undefined;
-    }
     let active = true;
     const refresh = async (quiet = false) => {
       try {
@@ -89,7 +93,7 @@ export default function AdminDashboard({ initialSection = 'overview' }) {
       active = false;
       window.clearInterval(timer);
     };
-  }, [load, user?.role]);
+  }, [load]);
 
   const pendingTrainers = trainers.filter((item) => item.verification_status === 'pending').length;
   const pendingInquiries = inquiries.filter((item) => ['pending', 'under_review'].includes(item.status)).length;
@@ -140,7 +144,7 @@ export default function AdminDashboard({ initialSection = 'overview' }) {
       await load({ announce: false });
       notify(result?.emailDelivery?.owner
         ? `Inquiry from ${inquiry.gym_name} marked ${inquiryStatusLabels[status] || status}. The owner was emailed.`
-        : `Inquiry from ${inquiry.gym_name} marked ${inquiryStatusLabels[status] || status}. Email update was not sent; check the email configuration.`,
+        : `Inquiry from ${inquiry.gym_name} marked ${inquiryStatusLabels[status] || status}. ${demo ? 'Demo update only. No email was sent.' : 'The email update could not be sent.'}`,
       result?.emailDelivery?.owner ? 'success' : 'info');
     } catch (actionError) {
       const message = actionError.message || 'Could not update this gym inquiry.';
@@ -151,19 +155,14 @@ export default function AdminDashboard({ initialSection = 'overview' }) {
     }
   }
 
-  if (user?.role !== 'admin') {
-    return <div className="container page"><span className="eyebrow">RESTRICTED AREA</span><h1>Admin access required.</h1><p>This page is available to GYMIFY administrators.</p><Link className="button button-secondary" to="/">Return to GYMIFY</Link></div>;
-  }
-
-  return <div className="container page admin-reviews">
-    <span className="eyebrow">GYMIFY ADMIN</span>
-    <h1>Admin dashboard</h1>
-    <p className="page-intro">Review trainer profiles and respond to gym partnership inquiries from one place.</p>
+  return <div className="container discovery-page support-page admin-reviews">
+    <header className="discovery-heading"><h1>Admin dashboard</h1>
+      <p>Review trainer profiles and respond to gym partnership inquiries.</p></header>
 
     <div className={`admin-notification-bar ${totalPending ? 'has-pending' : 'all-clear'}`} role="status" aria-live="polite">
       <span className="admin-notification-icon"><Bell size={20} aria-hidden="true" /></span>
       <div className="admin-notification-copy">
-        <strong>{loading ? 'Checking for new requests…' : error && !lastChecked ? 'Could not check for new requests' : totalPending ? `${totalPending} item${totalPending === 1 ? '' : 's'} need your attention` : 'You’re all caught up'}</strong>
+        <strong>{loading ? 'Checking for new requests…' : error && !lastChecked ? 'Could not check for new requests' : totalPending ? `${totalPending} ${totalPending === 1 ? 'item needs' : 'items need'} your attention` : 'You’re all caught up'}</strong>
         <span>{loading ? 'Loading the latest submissions.' : `${pendingTrainers} trainer ${pendingTrainers === 1 ? 'profile' : 'profiles'} · ${pendingInquiries} open gym ${pendingInquiries === 1 ? 'inquiry' : 'inquiries'}${lastChecked ? ` · checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`}</span>
       </div>
       <button className="admin-refresh-button" type="button" onClick={refreshNow} disabled={refreshing || loading}>

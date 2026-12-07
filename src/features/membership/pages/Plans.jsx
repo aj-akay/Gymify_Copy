@@ -1,87 +1,90 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Check } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
 
-const freeFeatures = [
-  'Browse gyms and verified trainer profiles',
-  'Save and compare gyms',
-  '5 trainer connection or session requests each month',
-];
-const premiumFeatures = [
-  'Everything in Free',
-  '20 trainer connection or session requests each month',
-  'More room to request trainer connections and sessions',
-];
+const discoveryBenefits = ['Browse gyms and verified coaches', 'Save and compare gyms'];
+
+function PlanCard({ premium = false, current, children }) {
+  const label = premium ? 'Premium' : 'Free';
+  return <article className={'profile-panel support-plan' + (premium ? ' support-plan-premium' : '')}>
+    <header><h2>{premium && <Sparkles size={19} aria-hidden="true" />}{label}</h2>
+      {current && <span className="support-chip">Current plan</span>}
+    </header>
+    <p className="support-price"><strong>{premium ? '₱175' : '₱0'}</strong> {premium ? 'for 30 days' : 'ongoing'}</p>
+    <p className="support-plan-note">{premium ? 'One-time payment · Renew manually' : 'Free to use whenever you need it'}</p>
+    <div className="support-plan-limit"><strong>{premium ? 20 : 5}</strong><span>combined coach connection or session requests per month</span></div>
+    <ul>{discoveryBenefits.map((benefit) => <li key={benefit}><Check size={17} aria-hidden="true" />{benefit}</li>)}</ul>
+    <div className="support-plan-action">{children}</div>
+  </article>;
+}
 
 export default function Plans() {
-  const { user, subscription, refreshAccount } = useAuth();
+  const { user, subscription, refreshAccount, demo } = useAuth();
   const { search } = useLocation();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const premium = subscription?.tier === 'premium' && ['active', 'trialing'].includes(subscription.status);
-  const checkoutStatus = new URLSearchParams(search).get('checkout');
+  const checkoutStatus = demo ? null : new URLSearchParams(search).get('checkout');
 
-  async function openBilling(path) {
-    if (!user) return;
-    setBusy(true);
+  async function openBilling() {
+    if (user?.role !== 'gym_goer' || demo || busy) return;
+    setBusy('checkout');
     setError('');
     setNotice('');
     try {
-      const { url } = await memberRequest(path, { method: 'POST' });
+      const { url } = await memberRequest('/billing/checkout', { method: 'POST' });
       window.location.assign(url);
     } catch (requestError) {
-      const message = requestError.message || 'Could not open billing. Please try again.';
-      setError(message);
-      setBusy(false);
+      setError(requestError.message || 'Could not open checkout. Try again.');
+      setBusy('');
     }
   }
 
   async function refreshPlan() {
-    setBusy(true);
+    if (demo || busy) return;
+    setBusy('refresh');
     setError('');
     setNotice('');
     try {
       await refreshAccount();
-      setNotice('Your Premium access status is up to date.');
+      setNotice('Your plan status was refreshed.');
     } catch (requestError) {
-      const message = requestError.message || 'Could not refresh your plan. Please try again.';
-      setError(message);
+      setError(requestError.message || 'Could not refresh your plan. Try again.');
     } finally {
-      setBusy(false);
+      setBusy('');
     }
   }
 
-  return <div className="container page plans-page">
-    <span className="eyebrow">SIMPLE MEMBERSHIP. MORE ROOM TO CONNECT.</span>
-    <h1>Choose your GYMIFY plan.</h1>
-    <p className="page-intro">Gym discovery is free. Premium is a 30-day app pass that raises your trainer requests—not a gym membership or trainer fee.</p>
-    {checkoutStatus === 'success' && <div className="form-notice" role="status">Thanks! PayMongo is confirming your payment. Your Premium access starts after confirmation. <button className="text-link" onClick={refreshPlan} disabled={busy}>Refresh status</button></div>}
-    {checkoutStatus === 'cancelled' && <div className="form-notice" role="status">Checkout was cancelled. No payment was taken, and your current access is unchanged.</div>}
+  return <div className="container discovery-page support-page plan-selection">
+    <header className="discovery-heading"><h1>Choose your GYMIFY plan</h1><p>Explore for free, or get a 30-day Premium pass for a higher coach request limit.</p></header>
+    {import.meta.env.DEV && demo && <p className="form-notice">Development demo · Payments are disabled.</p>}
+    {checkoutStatus === 'success' && <div className="discovery-status" role="status">
+      <p>{premium ? 'Premium is active. Refresh your plan to see any extension from this payment.' : 'PayMongo is confirming your payment. Premium starts after confirmation.'}</p>
+      <button type="button" className="text-link" onClick={refreshPlan} disabled={Boolean(busy)}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh status'}</button>
+    </div>}
+    {checkoutStatus === 'cancelled' && <p className="form-notice" role="status">You returned from a cancelled checkout. Your current plan is shown below.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="form-success" role="status">{notice}</p>}
-    {user && <p className="plan-status">Your current plan: <strong>{premium ? 'Premium' : 'Free'}</strong>{subscription?.current_period_end && premium ? ` · access through ${new Date(subscription.current_period_end).toLocaleDateString()}` : ''}</p>}
-    <div className="plan-grid">
-      <article className="plan-card">
-        <span className="eyebrow">FREE</span>
-        <h2>Start exploring</h2>
-        <p className="plan-price">₱0 <span>/ forever</span></p>
-        <ul>{freeFeatures.map((feature) => <li key={feature}><Check size={17} />{feature}</li>)}</ul>
+    {user && <p className="support-current-plan">Your plan <strong>{premium ? 'Premium' : 'Free'}</strong>
+      {premium && subscription.current_period_end && <span>Access through {new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }).format(new Date(subscription.current_period_end))}</span>}
+    </p>}
+    <div className="support-plan-grid">
+      <PlanCard current={Boolean(user) && !premium}>
         {!user && <Link className="button button-secondary" to="/signup?next=%2Fplans">Create a free account</Link>}
-      </article>
-      <article className="plan-card plan-card-premium">
-        <span className="eyebrow">PREMIUM</span>
-        <h2>Make more connections</h2>
-        <p className="plan-price">₱175 <span>/ 30 days</span></p>
-        <ul>{premiumFeatures.map((feature) => <li key={feature}><Check size={17} />{feature}</li>)}</ul>
-        <p className="premium-payment-note">Pay with GCash, card, Maya, or QR Ph. No automatic charges; renew manually every 30 days.</p>
-        {!user && <Link className="button" to="/signup?next=%2Fplans">Choose Premium</Link>}
-        {user?.role === 'gym_goer' && <button className="button" disabled={busy} onClick={() => openBilling('/billing/checkout')}>{busy ? 'Opening secure checkout...' : premium ? 'Add 30 days · ₱175' : 'Get Premium · ₱175'}</button>}
-        {user && user.role !== 'gym_goer' && <p className="trainer-meta">Premium app passes are available to gym-goer accounts.</p>}
-      </article>
+        {user && <Link className="button button-secondary" to="/gyms">Explore gyms</Link>}
+      </PlanCard>
+      <PlanCard premium current={Boolean(user) && premium}>
+        <p className="support-plan-note">Pay via PayMongo with GCash, card, Maya, or QR Ph.</p>
+        {!user && <Link className="button" to="/signup?next=%2Fplans">Create an account to continue</Link>}
+        {user?.role === 'gym_goer' && <button type="button" className="button" disabled={Boolean(busy) || demo} onClick={openBilling}>
+          {busy === 'checkout' ? 'Opening secure checkout…' : premium ? 'Add 30 days · ₱175' : 'Get Premium · ₱175'}
+        </button>}
+        {user && user.role !== 'gym_goer' && <p className="support-plan-note">Premium passes are available to gym-goer accounts.</p>}
+      </PlanCard>
     </div>
-    <p className="plan-footnote">Premium is a one-time 30-day purchase and does not auto-renew. Pay for another 30 days any time. Payments for gym memberships and trainer sessions are arranged directly with the gym or trainer.</p>
+    <p className="support-footnote">Premium covers GYMIFY app access. Arrange gym memberships and training fees directly with the gym or coach.</p>
   </div>;
 }

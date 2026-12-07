@@ -1,58 +1,140 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, MapPin, Search, Building2, GitCompareArrows } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Building2, Dumbbell, GitCompareArrows, MapPin, UserRound } from 'lucide-react';
 import { useGyms } from '../context/GymsContext';
-import { heroImage } from '../data/gyms';
-import SampleNote from '../components/SampleNote.jsx';
-import GymCard from '../components/GymCard.jsx';
+import { money } from '../data/gyms';
+import SampleNote from '../components/SampleNote';
 import GymDataState from '../components/GymDataState';
+import GymCard from '../components/GymCard';
+import CoachCard from '../../trainers/components/CoachCard';
+import useTrainers from '../../trainers/useTrainers';
+import { CompareCallout, DiscoverySearch } from '../../../shared/components/Discovery';
+import './home.css';
+
+const discoveryLinks = [
+  { to: '/gyms', Icon: Dumbbell, title: 'Explore gyms', description: 'Find a space that fits your routine.' },
+  { to: '/trainers', Icon: UserRound, title: 'Find a coach', description: 'Get guidance for your next goal.' },
+  { to: '/compare', Icon: GitCompareArrows, title: 'Compare your options', description: 'See the essentials side by side.' },
+];
+
+function FeaturedGym({ gym }) {
+  return <Link className="featured-gym" to={'/gyms/' + gym.id}>
+    {gym.image && <img src={gym.image} alt="" />}
+    <span className="featured-gym-caption">
+      <span><strong>{gym.name}</strong><small>{gym.area}</small></span>
+      {Number.isFinite(gym.monthly) && <span>{money(gym.monthly)}<small>/mo</small></span>}
+    </span>
+  </Link>;
+}
 
 export default function Home() {
   const { gyms } = useGyms();
+  const { trainers, loading, error, retry } = useTrainers();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const [target, setTarget] = useState('gyms');
+  const [searchOptions, setSearchOptions] = useState(false);
+  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const featured = gyms.filter((entry) => entry.featured);
+  const featuredIds = new Set(featured.map((gym) => gym.id));
+  const featuredGyms = [...featured, ...gyms.filter((gym) => !featuredIds.has(gym.id))];
+  const gym = featuredGyms[featuredIndex % featuredGyms.length];
+  const additionalGyms = featuredGyms.filter((entry) => entry.id !== gym?.id).slice(0, 2);
 
-  function searchGyms(event) {
+  function search(event) {
     event.preventDefault();
     const term = query.trim();
-    navigate(`/gyms${term ? `?q=${encodeURIComponent(term)}` : ''}`);
+    navigate('/' + target + (term ? '?q=' + encodeURIComponent(term) : ''));
   }
 
-  return <>
-    <section className="hero container">
-      <div className="hero-copy">
-        <h1>Find your gym.<br />Build your <span>momentum.</span></h1>
-        <p>The right space changes everything. Discover and compare gyms in Naga City, and find where you belong.</p>
-        <form className="hero-search" onSubmit={searchGyms} role="search">
-          <Search size={20} aria-hidden="true" />
-          <input name="q" aria-label="Search gyms or neighborhood" placeholder="Try a gym or neighborhood" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <button className="button" type="submit">Find gyms <ArrowUpRight size={18} /></button>
-        </form>
-        <div className="hero-location"><MapPin size={15} aria-hidden="true" /> Naga City, Camarines Sur <span>·</span> A local-first discovery experience</div>
+  return <div className="container discovery-page explore-page">
+    <section className="explore-hero" aria-labelledby="explore-heading">
+      <div className="explore-hero-copy">
+        <p className="explore-desktop explore-local"><MapPin size={16} aria-hidden="true" /> Naga City, Camarines Sur</p>
+        <h1 id="explore-heading" className="explore-hero-title">Find your gym.<br />Build your <em>momentum.</em></h1>
+        <p className="explore-desktop explore-hero-intro">Discover gyms and coaches in Naga City. Find a place to train, get guidance for your goals, and compare your options.</p>
+        <DiscoverySearch value={query} onChange={setQuery} onSubmit={search}
+          placeholder="Search for gyms or coaches" filterProps={{
+            'aria-label': 'Search options', 'aria-expanded': searchOptions, 'aria-controls': 'explore-search-options',
+            onClick: () => setSearchOptions(!searchOptions),
+          }}>
+          <select className="explore-desktop explore-search-target" aria-label="Search category"
+            value={target} onChange={(event) => setTarget(event.target.value)}>
+            <option value="gyms">Gyms</option><option value="trainers">Coaches</option>
+          </select>
+          <button className="discovery-submit button" type="submit">Search</button>
+        </DiscoverySearch>
+        <div id="explore-search-options" className="explore-search-options" hidden={!searchOptions}>
+          <label>Search in <select value={target} onChange={(event) => setTarget(event.target.value)}>
+            <option value="gyms">Gyms</option><option value="trainers">Coaches</option>
+          </select></label>
+        </div>
       </div>
-      <div className="hero-visual">
-        <img src={heroImage} alt="Illustrative gym interior with strength training equipment" />
-        <div className="image-shade" />
-        <span className="image-tag">A STRONGER YOU STARTS HERE</span>
-        <div className="hero-image-text">Make room<br />for progress.</div>
-        <span className="photo-credit">ILLUSTRATIVE STOCK PHOTO</span>
-        <div className="floating-card"><span className="accent-icon"><MapPin size={22} /></span><div><strong>Big goals. Local gyms.</strong><small>Discover your fit in Naga City</small></div><ArrowUpRight size={22} /></div>
+      <div className="explore-desktop explore-hero-visual">
+        <span className="explore-photo-credit">Illustrative gym photo</span>
+        <div className="explore-hero-overlay">
+          <p>Make room<br />for progress.</p>
+          <Link to="/gyms" className="explore-photo-link">
+            <span className="explore-photo-pin"><MapPin size={20} aria-hidden="true" /></span>
+            <span><strong>Explore gyms in Naga City</strong><small>Browse local training spaces</small></span>
+            <ArrowUpRight size={19} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </section>
-
-    <div className="container"><SampleNote gyms={gyms} /></div>
-    <section className="why-strip container" aria-label="How GYMIFY works">
-      <div><span className="step-number">01</span><div><strong>Discover your options</strong><small>Find a space that fits your routine.</small></div></div>
-      <div><span className="step-number">02</span><div><strong>Compare what matters</strong><small>Rates, equipment, and the essentials.</small></div></div>
-      <div><span className="step-number">03</span><div><strong>Take the next step</strong><small>Pick your gym. Start your chapter.</small></div></div>
+    <nav className="explore-desktop explore-shortcuts" aria-label="Discover GYMIFY">
+      {discoveryLinks.map(({ to, Icon, title, description }) => <Link to={to} key={to}>
+        <Icon className="explore-shortcut-icon" size={21} aria-hidden="true" />
+        <span><strong>{title}</strong><small>{description}</small></span>
+        <ArrowRight size={16} aria-hidden="true" />
+      </Link>)}
+    </nav>
+    <section className="explore-section" aria-labelledby="popular-gyms">
+      <div className="discovery-section-heading">
+        <div><h2 id="popular-gyms"><span className="explore-mobile">Popular gyms in Naga City</span><span className="explore-desktop">Different spaces. Same drive.</span></h2>
+          <p className="explore-desktop">Explore local training spaces and see what each one offers.</p></div>
+        <Link to="/gyms"><span className="explore-mobile">See all</span><span className="explore-desktop">Explore all gyms <ArrowUpRight size={16} /></span></Link>
+      </div>
+      <GymDataState>
+        {gym ? <>
+          <div className="featured-gym-grid">
+            <div className="featured-gym-wrap" aria-live="polite">
+              <FeaturedGym gym={gym} />
+              {featuredGyms.length > 1 && <button type="button" className="featured-gym-next"
+                onClick={() => setFeaturedIndex((value) => (value + 1) % featuredGyms.length)}
+                aria-label="Next featured gym"><ArrowRight size={16} /></button>}
+            </div>
+            {additionalGyms.map((entry, index) => <div key={entry.id} className={'featured-gym-extra featured-gym-extra-' + (index + 1)}>
+              <FeaturedGym gym={entry} />
+            </div>)}
+          </div>
+          <div className="explore-desktop explore-gym-cards">
+            {[gym, ...additionalGyms].map((entry) => <GymCard key={entry.id} gym={entry} />)}
+          </div>
+          <SampleNote gyms={[gym, ...additionalGyms]} />
+        </> : <p className="discovery-status">No gym listings are available yet.</p>}
+      </GymDataState>
     </section>
-
-    <section className="section container">
-      <div className="section-heading"><div><span className="eyebrow">FIND YOUR TRAINING GROUND</span><h2>Different spaces. Same drive.</h2><p>A first look at the places your next routine could begin.</p></div><Link className="text-link" to="/gyms">Explore all gyms <ArrowUpRight size={19} /></Link></div>
-      <GymDataState><div className="gym-grid">{gyms.filter((gym) => gym.featured).map((gym) => <GymCard key={gym.id} gym={gym} />)}</div></GymDataState>
+    <section className="explore-section" aria-labelledby="recommended-coaches">
+      <div className="discovery-section-heading">
+        <div><h2 id="recommended-coaches">Recommended coaches</h2>
+          <p className="explore-desktop">Find a coach who specializes in the way you want to train.</p></div>
+        <Link to="/trainers"><span className="explore-mobile">See all</span><span className="explore-desktop">Meet all coaches <ArrowUpRight size={16} /></span></Link>
+      </div>
+      {loading ? <p className="discovery-status" role="status">Finding coaches…</p> : error
+        ? <div className="discovery-status" role="alert"><p>Coach listings are unavailable.</p><button type="button" className="text-link" onClick={retry}>Try again</button></div>
+        : trainers.length > 0
+          ? <div className="coach-grid">{trainers.slice(0, 6).map((coach) => <CoachCard key={coach.id} coach={coach} />)}</div>
+          : <p className="discovery-status">No verified coaches are listed yet.</p>}
     </section>
-
-    <section className="container compare-banner"><div className="banner-icon"><GitCompareArrows size={35} /></div><div><span className="eyebrow">A LITTLE CLARITY GOES A LONG WAY</span><h2>Your next gym, side by side.</h2><p>Compare up to 3 gyms. Make a choice that works for you.</p></div><Link to="/compare" className="button dark">Compare gyms <ArrowUpRight size={18} /></Link></section>
-    <section className="container partner-home"><div><span className="eyebrow">FOR THE PEOPLE BUILDING STRONGER COMMUNITIES</span><h2>Your gym. Their next beginning.</h2><p>Help Naga’s gym-goers find your space. Let’s grow the local fitness community together.</p><Link to="/partners" className="text-link">Partner with GYMIFY <ArrowUpRight size={18} /></Link></div><div className="partner-art"><Building2 size={70} strokeWidth={1} /><span>LOCAL SPACES.<br /><strong>LASTING IMPACT.</strong></span></div></section>
-  </>;
+    <div className="explore-next">
+      <CompareCallout />
+      <section className="explore-desktop explore-partners">
+        <Building2 size={22} aria-hidden="true" />
+        <h2>Your gym. Their next beginning.</h2>
+        <p>Own a gym in Naga City? Help local gym-goers discover your space.</p>
+        <Link className="text-link" to="/partners">Partner with GYMIFY <ArrowUpRight size={16} /></Link>
+      </section>
+    </div>
+  </div>;
 }

@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Plus, UserRound } from 'lucide-react';
 import { fetchApi } from '../../../services/api';
 import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
+import { CompareContext } from '../../gyms/context/CompareContext';
+import CoachFavoriteButton from '../components/CoachFavoriteButton';
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export default function TrainerDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { user, subscription } = useAuth();
+  return <TrainerProfile key={id + ':' + (user?.id || 'guest')} id={id} user={user} subscription={subscription} />;
+}
+
+function TrainerProfile({ id, user, subscription }) {
+  const navigate = useNavigate();
+  const { selectedCoaches, changeSelection } = useContext(CompareContext);
   const [trainer, setTrainer] = useState(null);
   const [requests, setRequests] = useState([]);
   const [privateDetails, setPrivateDetails] = useState(null);
@@ -18,40 +25,48 @@ export default function TrainerDetail() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [requestsLoading, setRequestsLoading] = useState(user?.role === 'gym_goer');
 
-  const refreshRequests = useCallback(async () => {
+  const refreshRequests = useCallback(async (signal) => {
     if (!user) {
       setRequests([]);
       setPrivateDetails(null);
       return;
     }
-    const currentRequests = await memberRequest('/me/trainer-requests');
+    const currentRequests = await memberRequest('/me/trainer-requests', { signal });
     setRequests(currentRequests.filter((request) => request.trainer_id === id));
     const accepted = currentRequests.some((request) => request.kind === 'connection' && request.status === 'accepted' && request.trainer_id === id);
-    if (accepted || user.id === id) setPrivateDetails(await memberRequest(`/trainers/${encodeURIComponent(id)}/private`));
+    if (accepted) setPrivateDetails(await memberRequest(`/trainers/${encodeURIComponent(id)}/private`, { signal }));
     else setPrivateDetails(null);
   }, [id, user]);
 
   useEffect(() => {
     const controller = new AbortController();
+    setProfileError('');
     fetchApi(`/trainers/${encodeURIComponent(id)}`, { signal: controller.signal })
       .then(setTrainer)
       .catch((requestError) => {
         if (requestError.name !== 'AbortError') {
           const message = requestError.message || 'Could not load this trainer profile. Please try again.';
-          setError(message);
+          setProfileError(message);
         }
       });
-    if (user?.role === 'gym_goer') {
-      refreshRequests().catch((requestError) => {
-        if (requestError.status !== 401) {
+    return () => controller.abort();
+  }, [id, revision]);
+
+  useEffect(() => {
+    if (user?.role !== 'gym_goer') return;
+    const controller = new AbortController();
+    refreshRequests(controller.signal).catch((requestError) => {
+        if (requestError.name !== 'AbortError' && requestError.status !== 401) {
           const message = requestError.message || 'Could not load your trainer requests.';
           setError(message);
         }
-      });
-    }
+      }).finally(() => { if (!controller.signal.aborted) setRequestsLoading(false); });
     return () => controller.abort();
-  }, [id, user, refreshRequests]);
+  }, [user?.role, refreshRequests]);
 
   async function submitRequest(kind) {
     if (!user) {
@@ -97,8 +112,10 @@ export default function TrainerDetail() {
     }
   }
 
-  if (error && !trainer) return <div className="container page"><p className="form-error" role="alert">{error}</p><Link className="text-link" to="/trainers">Back to trainers</Link></div>;
-  if (!trainer) return <div className="container page" role="status">Loading trainer...</div>;
+  if (profileError && !trainer) return <div className="container discovery-page"><div className="discovery-status" role="alert">
+    <p>{profileError}</p><button className="text-link" type="button" onClick={() => setRevision((value) => value + 1)}>Try again</button>
+  </div><Link className="text-link" to="/trainers">Back to coaches</Link></div>;
+  if (!trainer) return <div className="container discovery-page" role="status">Loading coach…</div>;
 
   const connection = requests.find((request) => request.kind === 'connection');
   const connected = connection?.status === 'accepted';
@@ -106,28 +123,48 @@ export default function TrainerDetail() {
   const sessionRequests = requests.filter((request) => request.kind === 'session');
   const monthlyCap = subscription?.tier === 'premium' && ['active', 'trialing'].includes(subscription.status) ? 20 : 5;
 
-  return <div className="container page trainer-profile-page">
-    <Link className="text-link" to="/trainers"><ArrowLeft size={16} /> All trainers</Link>
-    <section className="trainer-profile-card">
+  const compared = selectedCoaches.includes(id);
+  return <div className="container discovery-page profile-page trainer-profile-page">
+    <Link className="text-link profile-back" to="/trainers"><ArrowLeft size={16} /> All coaches</Link>
+    <header className="profile-panel coach-profile-heading discovery-heading">
       {trainer.avatarUrl
         ? <img className="trainer-profile-avatar" src={trainer.avatarUrl} alt="" />
-        : <div className="trainer-profile-avatar trainer-avatar-placeholder" aria-hidden="true">{trainer.name.slice(0, 1).toUpperCase()}</div>}
+        : <div className="trainer-profile-avatar trainer-avatar-placeholder" aria-hidden="true"><UserRound size={40} /></div>}
       <div>
-        <span className="eyebrow">VERIFIED TRAINER</span>
+        <span className="profile-category">Verified coach</span>
         <h1>{trainer.name}</h1>
-        <p>{trainer.bio || 'A verified trainer in the GYMIFY community.'}</p>
-        <p>{trainer.serviceAreas.join(' · ') || 'Naga City'}</p>
-        {trainer.gyms.map((gym) => <span className="trainer-meta" key={`${gym.name}-${gym.area}`}>{gym.name} · {gym.area}</span>)}
-        <div className="tags">{trainer.specialties.map((tag) => <span key={tag}>{tag}</span>)}</div>
+        {trainer.serviceAreas?.length > 0 && <p>{trainer.serviceAreas.join(' · ')}</p>}
       </div>
-    </section>
+      <div className="profile-actions">
+        <CoachFavoriteButton coach={trainer} />
+        <button className="button button-secondary" type="button" aria-pressed={compared}
+          onClick={() => changeSelection('coach', id, trainer.name)}>
+          {compared ? <Check size={17} /> : <Plus size={17} />} {compared ? 'Remove from comparison' : 'Add to comparison'}
+        </button>
+        {compared && <Link className="text-link" to="/compare?tab=coaches">View comparison <ArrowUpRight size={15} /></Link>}
+      </div>
+    </header>
+    <div className="profile-layout">
+      <div className="profile-stack">
+        <section className="profile-panel"><h2>Biography</h2><p>{trainer.bio || 'This coach hasn’t added a biography yet.'}</p></section>
+        <section className="profile-panel"><h2>Specializations and qualifications</h2>
+          {trainer.specialties?.length > 0 ? <ul className="profile-tags">{trainer.specialties.map((tag) => <li key={tag}>{tag}</li>)}</ul> : <p>Specializations aren’t listed.</p>}
+          <p className="detail-muted">Qualifications are not listed separately.</p>
+        </section>
+        <section className="profile-panel"><h2>Associated gyms</h2>
+          {trainer.gyms?.length > 0 ? <ul className="detail-feature-list">{trainer.gyms.map((gym) => <li key={gym.name + gym.area}>{[gym.name, gym.area].filter(Boolean).join(' · ')}</li>)}</ul>
+            : <p>No associated gyms listed.</p>}
+        </section>
+      </div>
+      <div className="profile-stack coach-request-stack">
 
     {user?.id === id && <p className="form-notice">This is your public profile. Edit your trainer profile and availability in the <Link to="/trainer/dashboard">trainer dashboard</Link>.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
 
     {!user && <section className="form-panel"><h2>Request a private connection</h2><p>Sign in as a gym-goer to request a connection. A trainer must accept before their contact information and schedule are shared.</p><Link className="button" to={`/login?next=${encodeURIComponent(`/trainers/${id}`)}`}>Sign in to connect</Link><p className="trainer-meta">Free accounts can send 5 trainer connection or session requests per month. Premium accounts can send 20.</p></section>}
 
-    {user?.role === 'gym_goer' && !connectionPending && !connected && <section className="form-panel"><h2>Connect with {trainer.name}</h2><p>Your note goes to the trainer privately. If accepted, you can view their contact details and request a time.</p><label className="trainer-message">Message <textarea value={message} maxLength={1000} rows={3} onChange={(event) => setMessage(event.target.value)} placeholder="Tell the trainer what you are looking for." /></label><button className="button" disabled={busy} onClick={() => submitRequest('connection')}>{busy ? 'Sending...' : 'Request connection'}</button><p className="trainer-meta">Your plan allows up to {monthlyCap} combined connection and session requests per month. <Link to="/plans">Compare plans</Link>.</p></section>}
+    {requestsLoading && <p className="discovery-status" role="status">Checking your connection…</p>}
+    {user?.role === 'gym_goer' && !requestsLoading && !connectionPending && !connected && <section className="form-panel"><h2>Connect with {trainer.name}</h2><p>Your note goes to the trainer privately. If accepted, you can view their contact details and request a time.</p><label className="trainer-message">Message <textarea value={message} maxLength={1000} rows={3} onChange={(event) => setMessage(event.target.value)} placeholder="Tell the trainer what you are looking for." /></label><button className="button" disabled={busy} onClick={() => submitRequest('connection')}>{busy ? 'Sending...' : 'Request connection'}</button><p className="trainer-meta">Your plan allows up to {monthlyCap} combined connection and session requests per month. <Link to="/plans">Compare plans</Link>.</p></section>}
     {connectionPending && <p className="form-notice">Connection request sent. The trainer’s contact details and availability remain private until they accept.</p>}
     {connection?.status === 'declined' && <p className="form-notice">This trainer declined the connection request. You can try again next month if you still have requests available.</p>}
 
@@ -153,5 +190,7 @@ export default function TrainerDetail() {
       {sessionRequests.length > 0 && <div><h3>Your session requests</h3><ul className="availability-list">{sessionRequests.map((request) => <li key={request.id}>{new Date(request.requested_start).toLocaleString()} · {request.status}</li>)}</ul></div>}
       <p className="trainer-footnote">You arrange and pay the trainer directly. GYMIFY Premium is an app pass that only changes your monthly request limit.</p>
     </section>}
+      </div>
+    </div>
   </div>;
 }

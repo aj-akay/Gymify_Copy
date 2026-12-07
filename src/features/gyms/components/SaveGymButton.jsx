@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Bookmark, BookmarkCheck } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Bookmark, BookmarkCheck, Heart } from 'lucide-react';
 import { useAuth } from '../../auth/context/AuthContext';
 import { useSavedGyms } from '../context/SavedContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 
-export default function SaveGymButton({ gym }) {
+export default function SaveGymButton({ gym, compact = false }) {
   const { user, loading: sessionLoading } = useAuth();
   const { savedIds, ready, loading, error: loadError, toggleSaved } = useSavedGyms();
   const notify = useToast();
@@ -29,9 +29,10 @@ export default function SaveGymButton({ gym }) {
   }
   return <div className="save-control">
     <button className={'save-button ' + (saved ? 'is-saved' : '')} type="button" onClick={save} disabled={sessionLoading || busy || (Boolean(user) && (loading || !ready))} aria-pressed={saved} aria-label={`${saved ? 'Unsave' : 'Save'} ${gym.name}`}>
-      {saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} {busy ? 'Saving...' : saved ? 'Saved' : 'Save gym'}
+      {compact ? <Heart size={18} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
+        : <>{saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} {busy ? 'Saving...' : saved ? 'Saved' : 'Save gym'}</>}
     </button>
-    {error && <p className="form-error" role="alert">{error}</p>}
-    {user && loadError && <span className="save-hint">Saved list unavailable. <a href="/saved">Retry from Saved gyms</a></span>}
+    {error && !compact && <p className="form-error" role="alert">{error}</p>}
+    {user && loadError && !compact && <span className="save-hint">Saved list unavailable. <Link to="/saved">Retry from Saved gyms</Link></span>}
   </div>;
 }

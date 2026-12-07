@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Dumbbell } from 'lucide-react';
+import logo from '../assets/brand.png';
 
 export default function Brand() {
-  return <Link to="/" className="brand" aria-label="Gymify home"><span className="brand-icon"><Dumbbell size={22} /></span>GYMIFY<span className="brand-dot">.</span></Link>;
+  return <Link to="/" className="app-brand" aria-label="Gymify home"><img src={logo} alt="GYMIFY" /></Link>;
 }

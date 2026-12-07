@@ -1,9 +1,10 @@
 import GymDataState from './features/gyms/components/GymDataState';
 import { GymsProvider } from './features/gyms/context/GymsContext';
-import { useState } from 'react';
-import { BrowserRouter, HashRouter, Routes, Route, Link, useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { BrowserRouter, HashRouter, Routes, Route, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowRight, Compass } from 'lucide-react';
 import { CompareContext } from './features/gyms/context/CompareContext';
+import { CoachFavoritesProvider } from './features/trainers/CoachFavorites';
 import { SavedProvider } from './features/gyms/context/SavedContext';
 import { AuthProvider, useAuth } from './features/auth/context/AuthContext';
 import ScrollTop from './shared/components/ScrollTop';
@@ -17,6 +18,10 @@ import Compare from './features/gyms/pages/Compare';
 import Saved from './features/gyms/pages/Saved';
 import Partners from './features/partners/pages/Partners';
 import AuthPage from './features/auth/pages/AuthPage';
+import Welcome from './features/auth/pages/Welcome';
+import IntroSplash from './features/auth/components/IntroSplash';
+import { hasCompletedOnboarding } from './features/auth/onboarding';
+import { initialAuthCallback } from './features/auth/authLinks';
 import Trainers from './features/trainers/pages/Trainers';
 import TrainerDetail from './features/trainers/pages/TrainerDetail';
 import TrainerDashboard from './features/trainers/pages/TrainerDashboard';
@@ -26,41 +31,68 @@ import { ToastProvider, useToast } from './shared/contexts/ToastContext';
 import { useGyms } from './features/gyms/context/GymsContext';
 
 const AppRouter = import.meta.env.VITE_GITHUB_PAGES === 'true' ? HashRouter : BrowserRouter;
+const Onboarding = lazy(() => import('./features/auth/pages/Onboarding'));
+const accountRoutes = new Set(['/onboarding', '/welcome', '/login', '/signup', '/forgot-password', '/reset-password']);
 
 function AppRoutes() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading, demo } = useAuth();
+  const location = useLocation();
+  const [mobileEntry] = useState(() => location.pathname === '/' && !location.search && !location.hash
+    && !initialAuthCallback && window.matchMedia('(max-width: 767px)').matches);
+  const accountRoute = accountRoutes.has(location.pathname.replace(/\/$/, ''));
+  const startIntro = mobileEntry && location.pathname === '/' && !location.search && !location.hash
+    && !loading && !user && !hasCompletedOnboarding(demo);
   const { gyms } = useGyms();
   const notify = useToast();
-  // Comparison is session-local. The backend can add persistence later.
-  const [comparison, setComparison] = useState({ owner: null, ids: [] });
-  const selected = user && comparison.owner === user.id ? comparison.ids : [];
-  function toggle(id) {
+  const [comparison, setComparison] = useState({ owner: null, gym: [], coach: [] });
+  const ownedSelection = comparison.owner === user?.id ? comparison : { gym: [], coach: [] };
+  const limit = 3;
+
+  function changeSelection(type, id, name, previousId) {
     if (!user) {
-      notify('Sign in to compare gyms.', 'info');
-      navigate('/login?next=%2Fcompare');
+      notify('Sign in to compare ' + (type === 'gym' ? 'gyms' : 'coaches') + '.', 'info');
+      const next = type === 'gym' ? '/compare' : '/compare?tab=coaches';
+      navigate('/login?next=' + encodeURIComponent(next));
       return;
     }
-    const gymName = gyms.find((gym) => gym.id === id)?.name || 'Gym';
-    if (selected.includes(id)) {
-      setComparison({ owner: user.id, ids: selected.filter((item) => item !== id) });
-      notify(`${gymName} removed from comparison.`, 'info');
-    } else if (selected.length < 3) {
-      setComparison({ owner: user.id, ids: [...selected, id] });
-      notify(`${gymName} added to comparison.`);
-    } else notify('You can compare up to 3 gyms. Remove one to add another.', 'error');
+    const current = ownedSelection[type];
+    const removing = !previousId && current.includes(id);
+    if (previousId && (!current.includes(previousId) || current.includes(id))) return;
+    if (!removing && !previousId && current.length >= limit) {
+      notify('You can compare up to 3 ' + (type === 'gym' ? 'gyms' : 'coaches') + '. Remove or replace a selection to continue.', 'error');
+      return;
+    }
+    setComparison((existing) => {
+      const owned = existing.owner === user.id ? existing : { owner: user.id, gym: [], coach: [] };
+      const ids = owned[type];
+      if (previousId && (!ids.includes(previousId) || ids.includes(id))) return owned;
+      if (!removing && !previousId && (ids.includes(id) || ids.length >= limit)) return owned;
+      const next = previousId ? ids.map((entry) => entry === previousId ? id : entry)
+        : removing ? ids.filter((entry) => entry !== id) : [...ids, id];
+      return { ...owned, [type]: next };
+    });
+    notify(name + (removing ? ' removed from comparison.' : ' added to comparison.'), removing ? 'info' : 'success');
   }
 
-  return <CompareContext.Provider value={{ selected, toggle }}>
+  function toggle(id) {
+    changeSelection('gym', id, gyms.find((gym) => gym.id === id)?.name || 'Gym');
+  }
+
+  return <CompareContext.Provider value={{
+    selected: ownedSelection.gym, selectedCoaches: ownedSelection.coach, toggle, limit, changeSelection,
+  }}>
     <ScrollTop />
-    <Navbar />
-    <main id="main">
+    {!accountRoute && !startIntro && <Navbar />}
+    <main id="main" tabIndex={-1}>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={startIntro ? <Navigate to="/onboarding" replace /> : <Home />} />
+        <Route path="/onboarding" element={<Suspense fallback={<IntroSplash />}><Onboarding /></Suspense>} />
+        <Route path="/welcome" element={<Welcome />} />
         <Route path="/gyms" element={<GymDataState><Directory /></GymDataState>} />
         <Route path="/gyms/:id" element={<GymDataState><Detail /></GymDataState>} />
-        <Route path="/compare" element={<MemberGate title="Compare your next chapter."><GymDataState><Compare /></GymDataState></MemberGate>} />
-        <Route path="/saved" element={<MemberGate><GymDataState><Saved /></GymDataState></MemberGate>} />
+        <Route path="/compare" element={<MemberGate title="Compare your next chapter."><Compare /></MemberGate>} />
+        <Route path="/saved" element={<MemberGate title="Save your favorite gyms"><Saved /></MemberGate>} />
         <Route path="/trainers" element={<Trainers />} />
         <Route path="/trainers/:id" element={<TrainerDetail />} />
         <Route path="/trainer/dashboard" element={<MemberGate title="Your trainer space."><TrainerDashboard /></MemberGate>} />
@@ -73,13 +105,20 @@ function AppRoutes() {
         <Route path="/forgot-password" element={<AuthPage key="recovery" mode="recovery" />} />
         <Route path="/reset-password" element={<AuthPage key="new-password" mode="new-password" />} />
         <Route path="/partners" element={<Partners />} />
-        <Route path="*" element={<div className="container empty"><h1>Page not found.</h1><Link className="button" to="/">Back home <ArrowRight /></Link></div>} />
+        <Route path="*" element={<div className="container discovery-page support-page">
+          <section className="profile-panel support-empty support-not-found">
+            <Compass size={32} aria-hidden="true" /><h1>Page not found</h1>
+            <p>This page may have moved. Return to Explore or browse the gym directory.</p>
+            <div className="action-row"><Link className="button" to="/">Back to Explore <ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link className="button button-secondary" to="/gyms">Browse gyms</Link></div>
+          </section>
+        </div>} />
       </Routes>
     </main>
-    <Footer />
+    {!accountRoute && !startIntro && <Footer />}
   </CompareContext.Provider>;
 }
 
 export default function App() {
-  return <ToastProvider><GymsProvider><AuthProvider><SavedProvider><AppRouter><AppRoutes /></AppRouter></SavedProvider></AuthProvider></GymsProvider></ToastProvider>;
+  return <ToastProvider><GymsProvider><AuthProvider><SavedProvider><CoachFavoritesProvider><AppRouter><AppRoutes /></AppRouter></CoachFavoritesProvider></SavedProvider></AuthProvider></GymsProvider></ToastProvider>;
 }
