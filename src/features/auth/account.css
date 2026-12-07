@@ -1,0 +1,258 @@
+.account-view {
+  --account-field: #f5f4ed;
+  --account-border: #5a7b3a;
+  --account-ink: #171c12;
+  min-height: 100svh;
+  display: grid;
+  background: var(--page-bg);
+}
+.account-scene { display: none; }
+.account-pane {
+  min-width: 0;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  padding: 16px clamp(20px, 7vw, 48px) 36px;
+  background: url('./assets/account-glow.svg') center -923px / 1592px 1553px no-repeat,
+    linear-gradient(#1d2313, var(--page-bg) 64%);
+}
+.account-guest {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.account-guest:hover, .account-links a, .account-notice a, .account-error a { color: var(--accent); }
+.account-demo-label {
+  position: absolute;
+  z-index: 2;
+  inset: 61px 16px auto auto;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: var(--page-bg);
+  color: var(--accent);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+}
+.account-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-self: center;
+  align-content: start;
+  gap: 14px;
+  width: 100%;
+  max-width: 318px;
+  margin-inline: auto;
+  padding-block: 28px 8px;
+  overflow-wrap: anywhere;
+}
+.account-mobile-logo {
+  display: block;
+  width: min(368px, calc(100vw - 20px));
+  justify-self: center;
+  margin-block: 0 8px;
+}
+.account-mobile-logo img { display: block; width: 100%; height: auto; }
+.account-title { margin: 0; font: 400 clamp(1.5rem, 6vw, 2rem)/1.15 "Doppio One", Inter, sans-serif; letter-spacing: -.025em; }
+.account-form { display: grid; gap: 18px; }
+.account-form label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.account-form label small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.account-form :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 51px;
+  padding: 10px 20px;
+  border: 1px solid var(--account-border);
+  border-radius: var(--radius-md);
+  background: var(--account-field);
+  color: var(--account-ink);
+  color-scheme: light;
+  font-size: 16px;
+  font-weight: 400;
+}
+.account-form input::placeholder { opacity: 1; color: #596f6e; }
+.account-password { position: relative; display: block; }
+.account-password input { padding-right: 50px; }
+.account-password button {
+  position: absolute;
+  inset: 3px 3px 3px auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: var(--radius-sm);
+  color: #394a43;
+}
+.account-password button:hover { background: #deded3; }
+.account-primary.button {
+  margin-top: 5px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 51px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(#bce724, #8ba42a);
+  color: var(--account-ink);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+.account-primary.button:hover:not(:disabled) { background: var(--accent); }
+.account-primary.button:disabled { opacity: .6; cursor: not-allowed; }
+.account-links {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+.account-links p { margin: 0; }
+.account-links a, .account-links.account-result-link { text-decoration: underline; text-underline-offset: 2px; }
+.account-links > a, .account-result-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.account-notice, .account-error, .account-result {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+}
+.account-error { color: #ffc6be; background: #3c2525; border-color: #69403b; }
+.account-result { display: grid; gap: 8px; }
+.account-result svg { color: var(--accent); }
+.account-result p { margin: 0; }
+.account-demo-action { min-height: 44px; color: var(--accent); text-decoration: underline; }
+.account-welcome .account-content { gap: clamp(32px, 9svh, 88px); }
+.account-welcome-title {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: 400 clamp(1.9rem, 9vw, 2.5rem)/1 "Doppio One", Inter, sans-serif;
+  text-align: center;
+}
+.account-welcome-icon, .account-welcome-wordmark { position: relative; display: block; overflow: hidden; }
+.account-welcome-icon { width: 84px; height: 84px; margin-bottom: 5px; transform: rotate(9.48deg); }
+.account-welcome-icon img { position: absolute; width: 328.32%; max-width: none; height: 100%; inset: 0 auto auto 0; }
+.account-welcome-wordmark { width: 97%; aspect-ratio: 307 / 63; }
+.account-welcome-wordmark img {
+  position: absolute;
+  max-width: none;
+  width: 156.44%;
+  height: 227.98%;
+  top: -66.99%;
+  left: -46.53%;
+}
+.account-welcome-actions, .account-social-options { display: grid; gap: 12px; }
+.account-welcome-tagline { margin: 0 0 6px; text-align: center; line-height: 1.65; }
+.account-social-options button, .account-email-action {
+  min-height: 51px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  font-weight: 650;
+  text-align: center;
+}
+.account-social-options button { border: 1px solid var(--account-border); background: var(--account-field); color: var(--account-ink); opacity: .72; cursor: not-allowed; }
+.account-social-options p { margin: -4px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
+.account-email-action { border: 1px solid var(--text); }
+.account-email-action:hover { border-color: var(--accent); color: var(--accent); }
+.account-social-options img, .account-email-action img { width: 19px; height: 19px; object-fit: contain; }
+
+.intro-view {
+  min-height: 100svh;
+  max-width: 520px;
+  margin-inline: auto;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(33px, 8svh, 74px) clamp(20px, 8vw, 36px) 20px;
+  background: var(--page-bg);
+}
+.intro-photo, .intro-shade { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.intro-photo { object-fit: cover; object-position: center 35%; }
+.intro-shade {
+  background: url('./assets/account-glow.svg') center calc(100% + 1050px) / 1592px 1553px no-repeat,
+    linear-gradient(180deg, var(--page-bg) 5%, rgba(23, 28, 18, .88) 17%, rgba(23, 28, 18, .52) 48%, rgba(23, 28, 18, .94) 77%, var(--page-bg) 88%);
+}
+.intro-brand { width: min(201px, 60vw); height: auto; }
+.intro-content { display: grid; width: 100%; gap: 15px; margin-top: auto; padding-top: 42px; text-align: center; }
+.intro-content h1 {
+  max-width: 315px;
+  margin: 0 auto;
+  font: 400 clamp(2rem, 9.4vw, 2.5rem)/1 "Doppio One", Inter, sans-serif;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.intro-content h1:focus { outline: none; }
+.intro-content p { margin: 0; line-height: 1.4; }
+.intro-progress { display: flex; align-items: center; justify-content: center; gap: 9px; margin-block: 12px; }
+.intro-progress span { width: 6px; height: 6px; border-radius: 20px; background: var(--line); }
+.intro-progress span.current { width: 30px; background: var(--accent); }
+.intro-next, .intro-skip { display: grid; place-items: center; border-radius: var(--radius-md); text-align: center; }
+.intro-next { min-height: 51px; border: 1px solid #f5f4ed78; font-weight: 650; }
+.intro-next:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.intro-skip { justify-self: center; min-height: 44px; padding-inline: 14px; font-size: 12px; }
+.intro-skip:hover { color: var(--accent); }
+.intro-splash { position: absolute; inset: 0; display: grid; place-items: center; background: var(--page-bg); }
+.intro-splash img { width: min(90%, 374px); height: auto; }
+.intro-splash button { position: absolute; bottom: 20px; }
+.intro-view .account-demo-label { inset: 12px 12px auto auto; }
+
+@media (min-width: 768px) {
+  .account-pane { padding-block: 24px 44px; }
+  .account-content { max-width: 388px; padding-block-start: 32px; }
+  .account-welcome-wordmark { width: min(100%, 307px); }
+}
+@media (min-width: 1024px) {
+  .account-view { grid-template-columns: minmax(0, 1fr) minmax(490px, .85fr); }
+  .account-scene {
+    min-height: 100svh;
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(36px, 6vw, 90px);
+    border-right: 1px solid var(--line);
+    background:
+      linear-gradient(180deg, #11170bc7 0%, #171c1240 35%, #12190bed 100%),
+      var(--surface) url('../gyms/assets/explore-hero.jpg') center / cover no-repeat;
+  }
+  .account-desktop-logo { align-self: start; display: block; width: 180px; margin-left: -10px; }
+  .account-desktop-logo img { width: 100%; height: auto; }
+  .account-scene p { margin: 0 0 10px; color: var(--accent); font-size: 14px; }
+  .account-scene strong { display: block; max-width: 570px; font-size: clamp(2.6rem, 5vw, 5.6rem); line-height: 1.02; letter-spacing: -.055em; }
+  .account-scene em { color: var(--accent); font-style: normal; }
+  .account-pane { padding-inline: clamp(38px, 5vw, 80px); background-position: center -1050px, center; }
+  .account-mobile-logo { display: none; }
+  .account-content { max-width: 410px; padding-top: 32px; gap: 18px; }
+  .account-title { font-size: 2.5rem; }
+  .account-welcome .account-content { max-width: 390px; gap: 24px; }
+  .account-welcome-tagline { display: none; }
+  .account-welcome-title { gap: 4px; }
+  .account-demo-label { inset: 66px clamp(38px, 5vw, 80px) auto auto; }
+  .intro-view { border-inline: 1px solid var(--line); }
+}

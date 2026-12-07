@@ -24,7 +24,7 @@ export function SavedProvider({ children }) {
     setLoading(true);
     memberRequest('/me/saved-gyms', { signal: controller.signal })
       .then(data => {
-        if (!Array.isArray(data.gymIds)) throw new Error('Invalid saved gym response.');
+        if (!Array.isArray(data?.gymIds)) throw new Error('Your saved gyms are temporarily unavailable.');
         if (!controller.signal.aborted) { setSavedIds(data.gymIds); setLoadedUser(user.id); }
       })
       .catch(e => {
