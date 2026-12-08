@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Bell, Building2, Check, Clock3, CreditCard, Dumbbell, LayoutDashboard, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, Bell, Building2, Check, Clock3, CreditCard, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, RefreshCw, X } from 'lucide-react';
 import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
+import AdminReviewQueue from '../components/AdminReviewQueue';
 import GymCreateForm from '../components/GymCreateForm';
 
 const trainerFilters = [
@@ -46,6 +47,7 @@ function AdminWorkspace({ initialSection, demo, user }) {
   const navigate = useNavigate();
   const notify = useToast();
   const [section, setSection] = useState(initialSection);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [trainerFilter, setTrainerFilter] = useState('pending');
   const [inquiryFilter, setInquiryFilter] = useState('pending');
   const [trainers, setTrainers] = useState([]);
@@ -62,6 +64,17 @@ function AdminWorkspace({ initialSection, demo, user }) {
   const lastPendingIds = useRef({ trainers: new Set(), inquiries: new Set() });
 
   useEffect(() => setSection(initialSection), [initialSection]);
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') {
+        setMobileNavOpen(false);
+        document.getElementById('admin-mobile-nav-toggle')?.focus();
+      }
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [mobileNavOpen]);
 
   const load = useCallback(async ({ announce = true } = {}) => {
     const [trainerResult, inquiryResult] = await Promise.all([
@@ -149,6 +162,13 @@ function AdminWorkspace({ initialSection, demo, user }) {
     catch (e) { setError(e.message || 'Could not sign out. Please try again.'); }
   }
 
+  function selectSection(nextSection) {
+    setSection(nextSection);
+    if (!mobileNavOpen) return;
+    setMobileNavOpen(false);
+    window.requestAnimationFrame(() => document.getElementById('admin-mobile-nav-toggle')?.focus());
+  }
+
   async function reviewPlanPayment(item, decision) {
     const key = `plan:${item.id}`; setBusyKey(key); setError('');
     try {
@@ -213,51 +233,95 @@ function AdminWorkspace({ initialSection, demo, user }) {
 
   return <div className="admin-app-shell">
     <aside className="admin-sidebar">
-      <Link className="admin-brand" to="/admin"><div className="admin-brand-name"><img src="/spotter-mark.png" alt="" /><strong>SPOTTER</strong></div><span>ADMIN CONTROL</span></Link>
+      <div className="admin-sidebar-top">
+        <Link className="admin-brand" to="/admin"><div className="admin-brand-name"><img src="/spotter-mark.png" alt="" /><strong>SPOTTER</strong></div><span>ADMIN CONTROL</span></Link>
+        <button
+          className="admin-mobile-nav-toggle"
+          id="admin-mobile-nav-toggle"
+          type="button"
+          aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileNavOpen}
+          aria-controls="admin-sidebar-nav"
+          onClick={() => setMobileNavOpen((open) => !open)}
+        >
+          {mobileNavOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
+          <span>{mobileNavOpen ? 'Close' : 'Menu'}</span>
+        </button>
+        <div className="admin-sidebar-account">
+          <span>ADMIN ACCOUNT</span>
+          <strong>{user?.name || 'Administrator'}</strong>
+          <button type="button" onClick={signOutAdmin}><LogOut size={16} aria-hidden="true" /><span>Sign out</span></button>
+        </div>
+      </div>
       <div className="admin-sidebar-label">WORKSPACE</div>
-      <nav className="admin-sidebar-nav" aria-label="Admin workspace">
-        <button type="button" className={section === 'overview' ? 'active' : ''} aria-current={section === 'overview' ? 'page' : undefined} onClick={() => setSection('overview')}><LayoutDashboard size={18} />Overview</button>
-        <button type="button" className={section === 'gyms' ? 'active' : ''} aria-current={section === 'gyms' ? 'page' : undefined} onClick={() => setSection('gyms')}><Building2 size={18} />Gym profiles</button>
-        <button type="button" className={section === 'inquiries' ? 'active' : ''} aria-current={section === 'inquiries' ? 'page' : undefined} onClick={() => setSection('inquiries')}><Bell size={18} />Gym inquiries{pendingInquiries > 0 && <span>{pendingInquiries}</span>}</button>
-        <button type="button" className={section === 'trainers' ? 'active' : ''} aria-current={section === 'trainers' ? 'page' : undefined} onClick={() => setSection('trainers')}><UserRound size={18} />Coach approvals{pendingTrainers > 0 && <span>{pendingTrainers}</span>}</button>
-        <button type="button" className={section === 'plans' ? 'active' : ''} aria-current={section === 'plans' ? 'page' : undefined} onClick={() => setSection('plans')}><CreditCard size={18} />Plans & payments{pendingPlans > 0 && <span>{pendingPlans}</span>}</button>
+      <nav className={`admin-sidebar-nav${mobileNavOpen ? ' is-open' : ''}`} id="admin-sidebar-nav" aria-label="Admin workspace">
+        <button type="button" className={section === 'overview' ? 'active' : ''} aria-current={section === 'overview' ? 'page' : undefined} onClick={() => selectSection('overview')}><LayoutDashboard size={18} aria-hidden="true" />Overview</button>
+        <button type="button" className={section === 'gyms' ? 'active' : ''} aria-current={section === 'gyms' ? 'page' : undefined} onClick={() => selectSection('gyms')}><Building2 size={18} aria-hidden="true" />Gym profiles</button>
+        <button type="button" className={section === 'inquiries' ? 'active' : ''} aria-current={section === 'inquiries' ? 'page' : undefined} onClick={() => selectSection('inquiries')}><Inbox size={18} aria-hidden="true" />Gym inquiries{pendingInquiries > 0 && <span aria-label={`${pendingInquiries} open inquiries`}>{pendingInquiries}</span>}</button>
+        <button type="button" className={section === 'trainers' ? 'active' : ''} aria-current={section === 'trainers' ? 'page' : undefined} onClick={() => selectSection('trainers')}><BadgeCheck size={18} aria-hidden="true" />Coach approvals{pendingTrainers > 0 && <span aria-label={`${pendingTrainers} coach profiles awaiting approval`}>{pendingTrainers}</span>}</button>
+        <button type="button" className={section === 'plans' ? 'active' : ''} aria-current={section === 'plans' ? 'page' : undefined} onClick={() => selectSection('plans')}><CreditCard size={18} aria-hidden="true" />Plans & payments{pendingPlans > 0 && <span aria-label={`${pendingPlans} payments awaiting review`}>{pendingPlans}</span>}</button>
       </nav>
-      <div className="admin-sidebar-account"><span>ADMIN ACCOUNT</span><strong>{user?.name || 'Administrator'}</strong><button type="button" onClick={signOutAdmin}><LogOut size={16} />Sign out</button></div>
     </aside>
     <div className="admin-main-column">
-      <header className="admin-topbar"><div><span>SPOTTER OPERATIONS</span><h1>{section === 'overview' ? 'Overview' : section === 'gyms' ? 'Gym profiles' : section === 'inquiries' ? 'Gym inquiries' : section === 'trainers' ? 'Coach approvals' : 'Plans & payments'}</h1></div><Link to="/gyms">View public app <ArrowUpRight size={16} /></Link></header>
+      <header className="admin-topbar">
+        <div><span>SPOTTER OPERATIONS</span><h1>{section === 'overview' ? 'Admin dashboard' : section === 'gyms' ? 'Gym profiles' : section === 'inquiries' ? 'Gym inquiries' : section === 'trainers' ? 'Coach approvals' : 'Plans & payments'}</h1>
+          {section === 'overview' && <p>Review incoming requests and move each queue forward.</p>}
+        </div>
+        <Link to="/gyms">View public app <ArrowUpRight size={16} aria-hidden="true" /></Link>
+      </header>
       <div className="admin-content admin-reviews">
-
-    <div className={`admin-notification-bar ${totalPending ? 'has-pending' : 'all-clear'}`} role="status" aria-live="polite">
-      <span className="admin-notification-icon"><Bell size={20} aria-hidden="true" /></span>
-      <div className="admin-notification-copy">
-        <strong>{loading ? 'Checking for new requests…' : error && !lastChecked ? 'Could not check for new requests' : featureError ? 'Some business queues need setup' : totalPending ? `${totalPending} ${totalPending === 1 ? 'item needs' : 'items need'} your attention` : 'You’re all caught up'}</strong>
-        <span>{loading ? 'Loading the latest submissions.' : `${pendingTrainers} trainer profiles · ${pendingInquiries} open gym inquiries${featureError ? ' · business payment queues unavailable' : ` · ${pendingPlans} plan payments`}${lastChecked ? ` · checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`}</span>
-      </div>
-      <button className="admin-refresh-button" type="button" onClick={refreshNow} disabled={refreshing || loading}>
-        <RefreshCw size={16} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />{refreshing ? 'Checking…' : 'Refresh'}
-      </button>
-    </div>
 
     {error && <p className="form-error" role="alert">{error}</p>}
     {featureError && <p className="form-error" role="alert">Business plan payment and subscription tools are unavailable: {featureError} Apply the business tier and admin subscription migrations in Supabase, then refresh.</p>}
 
+    {section !== 'overview' && <AdminAttentionBar
+      loading={loading}
+      error={error}
+      featureError={featureError}
+      totalPending={totalPending}
+      pendingTrainers={pendingTrainers}
+      pendingInquiries={pendingInquiries}
+      pendingPlans={pendingPlans}
+      lastChecked={lastChecked}
+      refreshing={refreshing}
+      onRefresh={refreshNow}
+    />}
+
     {section === 'overview' && <section className="admin-overview" aria-labelledby="admin-overview-title">
-      <h2 id="admin-overview-title">Review queue</h2>
-      <div className="admin-overview-grid">
-        <article className="admin-overview-card">
-          <span className="admin-overview-icon"><Dumbbell size={20} aria-hidden="true" /></span>
-          <p>Trainer profiles</p><strong>{pendingTrainers}</strong><small>{pendingTrainers ? 'Waiting for approval' : 'No profiles waiting'}</small>
-          <button type="button" className="text-link" onClick={() => setSection('trainers')}>Review profiles <span aria-hidden="true">→</span></button>
-        </article>
-        <article className="admin-overview-card">
-          <span className="admin-overview-icon"><Building2 size={20} aria-hidden="true" /></span>
-          <p>Gym partnership inquiries</p><strong>{pendingInquiries}</strong><small>{pendingInquiries ? `${newInquiries} new · ${reviewingInquiries} under review` : 'No inquiries waiting'}</small>
-          <button type="button" className="text-link" onClick={() => setSection('inquiries')}>View inquiries <span aria-hidden="true">→</span></button>
-        </article>
-        <article className="admin-overview-card"><span className="admin-overview-icon"><Bell size={20} aria-hidden="true" /></span><p>Business plan payments</p><strong>{pendingPlans}</strong><small>{pendingPlans ? 'Verify GCash references' : 'No payments waiting'}</small><button type="button" className="text-link" onClick={() => setSection('plans')}>Review payments <span aria-hidden="true">→</span></button></article>
+      <div className="admin-summary-heading">
+        <h2 id="admin-overview-title">Queue overview</h2>
+        <p>Current items awaiting action across Spotter.</p>
       </div>
-      <p className="admin-refresh-note"><Clock3 size={15} aria-hidden="true" /> New items refresh automatically while this page is open.</p>
+      <div className="admin-summary-strip" aria-label="Review queue summary">
+        <article className="admin-summary-stat">
+          <div className="admin-summary-label"><Dumbbell size={17} aria-hidden="true" /><span>Coach profiles</span></div>
+          <div className="admin-summary-value"><strong>{pendingTrainers}</strong><small>{pendingTrainers ? 'Waiting for approval' : 'All reviewed'}</small></div>
+          <button type="button" onClick={() => selectSection('trainers')}>Review profiles <span aria-hidden="true">→</span></button>
+        </article>
+        <article className="admin-summary-stat">
+          <div className="admin-summary-label"><Inbox size={17} aria-hidden="true" /><span>Gym inquiries</span></div>
+          <div className="admin-summary-value"><strong>{pendingInquiries}</strong><small>{pendingInquiries ? `${newInquiries} new · ${reviewingInquiries} in review` : 'All reviewed'}</small></div>
+          <button type="button" onClick={() => selectSection('inquiries')}>View inquiries <span aria-hidden="true">→</span></button>
+        </article>
+        <article className="admin-summary-stat">
+          <div className="admin-summary-label"><CreditCard size={17} aria-hidden="true" /><span>Plan payments</span></div>
+          <div className="admin-summary-value"><strong>{pendingPlans}</strong><small>{pendingPlans ? 'Awaiting verification' : 'All reviewed'}</small></div>
+          <button type="button" onClick={() => selectSection('plans')}>Review payments <span aria-hidden="true">→</span></button>
+        </article>
+      </div>
+      <AdminAttentionBar
+        loading={loading}
+        error={error}
+        featureError={featureError}
+        totalPending={totalPending}
+        pendingTrainers={pendingTrainers}
+        pendingInquiries={pendingInquiries}
+        pendingPlans={pendingPlans}
+        lastChecked={lastChecked}
+        refreshing={refreshing}
+        onRefresh={refreshNow}
+      />
+      <AdminReviewQueue trainers={trainers} inquiries={inquiries} planRequests={planRequests} loading={loading} onOpenQueue={selectSection} />
     </section>}
 
     {section === 'gyms' && <GymCreateForm />}
@@ -347,5 +411,29 @@ function AdminWorkspace({ initialSection, demo, user }) {
     </section>}
       </div>
     </div>
+  </div>;
+}
+
+function AdminAttentionBar({ loading, error, featureError, totalPending, pendingTrainers, pendingInquiries, pendingPlans, lastChecked, refreshing, onRefresh }) {
+  const title = loading
+    ? 'Checking for new requests…'
+    : error && !lastChecked
+      ? 'Could not check for new requests'
+      : featureError
+        ? 'Some business queues need setup'
+        : totalPending
+          ? `${totalPending} ${totalPending === 1 ? 'item needs' : 'items need'} your attention`
+          : 'You’re all caught up';
+  const description = loading
+    ? 'Loading the latest submissions.'
+    : `${pendingTrainers} coach profiles · ${pendingInquiries} open gym inquiries${featureError ? ' · business payment queues unavailable' : ` · ${pendingPlans} plan payments`}${lastChecked ? ` · checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`;
+  const needsAttention = Boolean(totalPending || featureError || (error && !lastChecked));
+
+  return <div className={`admin-attention-bar${needsAttention ? ' has-pending' : ' all-clear'}`} role="status" aria-live="polite">
+    <span className="admin-attention-icon"><Bell size={18} aria-hidden="true" /></span>
+    <div className="admin-attention-copy"><strong>{title}</strong><span>{description}</span></div>
+    <button className="admin-refresh-button" type="button" onClick={onRefresh} disabled={refreshing || loading}>
+      <RefreshCw size={15} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />{refreshing ? 'Checking…' : 'Refresh'}
+    </button>
   </div>;
 }
