@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import logo from '../../../shared/assets/brand.png';
+import SpotterWordmark from '../../../shared/components/SpotterWordmark';
 import { useAuth } from '../context/AuthContext';
 import { completeOnboarding } from '../onboarding';
 
@@ -13,7 +13,7 @@ export default function IntroSplash() {
   }
 
   return <div className="intro-splash">
-    <img src={logo} alt="GYMIFY" />
+    <SpotterWordmark className="intro-splash-brand" />
     <button className="intro-skip" type="button" onClick={skip}>Skip intro</button>
   </div>;
 }

@@ -57,7 +57,8 @@
   justify-self: center;
   margin-block: 0 8px;
 }
-.account-mobile-logo img { display: block; width: 100%; height: auto; }
+.account-mobile-logo { display: flex; justify-content: center; }
+.account-mobile-logo .spotter-wordmark { font-size: 24px; }
 .account-title { margin: 0; font: 400 clamp(1.5rem, 6vw, 2rem)/1.15 "Doppio One", Inter, sans-serif; letter-spacing: -.025em; }
 .account-form { display: grid; gap: 18px; }
 .account-form label {
@@ -146,18 +147,10 @@
   font: 400 clamp(1.9rem, 9vw, 2.5rem)/1 "Doppio One", Inter, sans-serif;
   text-align: center;
 }
-.account-welcome-icon, .account-welcome-wordmark { position: relative; display: block; overflow: hidden; }
-.account-welcome-icon { width: 84px; height: 84px; margin-bottom: 5px; transform: rotate(9.48deg); }
-.account-welcome-icon img { position: absolute; width: 328.32%; max-width: none; height: 100%; inset: 0 auto auto 0; }
-.account-welcome-wordmark { width: 97%; aspect-ratio: 307 / 63; }
-.account-welcome-wordmark img {
-  position: absolute;
-  max-width: none;
-  width: 156.44%;
-  height: 227.98%;
-  top: -66.99%;
-  left: -46.53%;
-}
+.account-welcome-icon { display: block; width: 84px; height: 84px; margin-bottom: 5px; transform: rotate(9.48deg); }
+.account-welcome-icon img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.account-welcome-wordmark { display: inline-flex; width: auto; aspect-ratio: auto; overflow: visible; font-size: clamp(2rem, 9vw, 2.8rem); }
+.account-welcome-wordmark .spotter-mark { display: none; }
 .account-welcome-actions, .account-social-options { display: grid; gap: 12px; }
 .account-welcome-tagline { margin: 0 0 6px; text-align: center; line-height: 1.65; }
 .account-social-options button, .account-email-action {
@@ -172,7 +165,9 @@
   font-weight: 650;
   text-align: center;
 }
-.account-social-options button { border: 1px solid var(--account-border); background: var(--account-field); color: var(--account-ink); opacity: .72; cursor: not-allowed; }
+.account-social-options button { border: 1px solid var(--account-border); background: var(--account-field); color: var(--account-ink); cursor: pointer; transition: border-color .18s ease, background .18s ease; }
+.account-social-options button:hover:not(:disabled) { border-color: var(--accent); background: var(--surface); }
+.account-social-options button:disabled { opacity: .58; cursor: not-allowed; }
 .account-social-options p { margin: -4px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
 .account-email-action { border: 1px solid var(--text); }
 .account-email-action:hover { border-color: var(--accent); color: var(--accent); }
@@ -197,7 +192,8 @@
   background: url('./assets/account-glow.svg') center calc(100% + 1050px) / 1592px 1553px no-repeat,
     linear-gradient(180deg, var(--page-bg) 5%, rgba(23, 28, 18, .88) 17%, rgba(23, 28, 18, .52) 48%, rgba(23, 28, 18, .94) 77%, var(--page-bg) 88%);
 }
-.intro-brand { width: min(201px, 60vw); height: auto; }
+.intro-brand { color: white; font-size: 25px; }
+.intro-brand .spotter-mark { width: 44px; }
 .intro-content { display: grid; width: 100%; gap: 15px; margin-top: auto; padding-top: 42px; text-align: center; }
 .intro-content h1 {
   max-width: 315px;
@@ -217,14 +213,15 @@
 .intro-skip { justify-self: center; min-height: 44px; padding-inline: 14px; font-size: 12px; }
 .intro-skip:hover { color: var(--accent); }
 .intro-splash { position: absolute; inset: 0; display: grid; place-items: center; background: var(--page-bg); }
-.intro-splash img { width: min(90%, 374px); height: auto; }
+.intro-splash-brand { color: var(--text); font-size: clamp(24px, 7vw, 34px); }
+.intro-splash-brand .spotter-mark { width: 1.8em; }
 .intro-splash button { position: absolute; bottom: 20px; }
 .intro-view .account-demo-label { inset: 12px 12px auto auto; }
 
 @media (min-width: 768px) {
   .account-pane { padding-block: 24px 44px; }
   .account-content { max-width: 388px; padding-block-start: 32px; }
-  .account-welcome-wordmark { width: min(100%, 307px); }
+  .account-welcome-wordmark { width: auto; }
 }
 @media (min-width: 1024px) {
   .account-view { grid-template-columns: minmax(0, 1fr) minmax(490px, .85fr); }
@@ -241,8 +238,9 @@
       linear-gradient(180deg, #11170bc7 0%, #171c1240 35%, #12190bed 100%),
       var(--surface) url('../gyms/assets/explore-hero.jpg') center / cover no-repeat;
   }
-  .account-desktop-logo { align-self: start; display: block; width: 180px; margin-left: -10px; }
-  .account-desktop-logo img { width: 100%; height: auto; }
+  .account-desktop-logo { align-self: start; display: flex; width: max-content; margin-left: -10px; }
+  .account-desktop-logo .spotter-wordmark { color: white; font-size: 20px; }
+  .account-desktop-logo .spotter-mark { width: 38px; }
   .account-scene p { margin: 0 0 10px; color: var(--accent); font-size: 14px; }
   .account-scene strong { display: block; max-width: 570px; font-size: clamp(2.6rem, 5vw, 5.6rem); line-height: 1.02; letter-spacing: -.055em; }
   .account-scene em { color: var(--accent); font-style: normal; }

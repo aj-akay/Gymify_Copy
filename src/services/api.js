@@ -22,7 +22,7 @@ class ApiError extends Error {
 function requestError(method, path, status, details) {
   const code = details?.code;
   if (import.meta.env.DEV) {
-    console.warn('GYMIFY API request failed', { method, path: path.split('?')[0], status, code, detail: details?.message });
+    console.warn('Spotter API request failed', { method, path: path.split('?')[0], status, code, detail: details?.message });
   }
   let message = unavailable;
   if (status >= 400 && status < 500) {

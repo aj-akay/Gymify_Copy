@@ -9,7 +9,7 @@ export async function memberRequest(path, { method = 'GET', body, signal, access
   if (!token && supabase) {
     const { data, error } = await supabase.auth.getSession();
     if (error) {
-      if (import.meta.env.DEV) console.warn('GYMIFY could not restore the member session', error);
+      if (import.meta.env.DEV) console.warn('Spotter could not restore the member session', error);
       throw new Error('We couldn’t check your session. Please sign in again.');
     }
     token = data.session?.access_token;

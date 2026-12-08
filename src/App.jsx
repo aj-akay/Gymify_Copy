@@ -39,6 +39,7 @@ function AppRoutes() {
   const navigate = useNavigate();
   const { user, loading, demo } = useAuth();
   const location = useLocation();
+  const adminRoute = location.pathname.startsWith('/admin');
   const [mobileEntry] = useState(() => location.pathname === '/' && !location.search && !location.hash
     && !initialAuthCallback && window.matchMedia('(max-width: 767px)').matches);
   const accountRoute = accountRoutes.has(location.pathname.replace(/\/$/, ''));
@@ -84,10 +85,10 @@ function AppRoutes() {
     selected: ownedSelection.gym, selectedCoaches: ownedSelection.coach, toggle, limit, changeSelection,
   }}>
     <ScrollTop />
-    {!accountRoute && !startIntro && <Navbar />}
+    {!accountRoute && !startIntro && !adminRoute && <Navbar />}
     <main id="main" tabIndex={-1}>
       <Routes>
-        <Route path="/" element={startIntro ? <Navigate to="/onboarding" replace /> : <Home />} />
+        <Route path="/" element={user?.role === 'admin' ? <Navigate to="/admin" replace /> : startIntro ? <Navigate to="/onboarding" replace /> : <Home />} />
         <Route path="/onboarding" element={<Suspense fallback={<IntroSplash />}><Onboarding /></Suspense>} />
         <Route path="/welcome" element={<Welcome />} />
         <Route path="/gyms" element={<GymDataState><Directory /></GymDataState>} />
@@ -118,7 +119,7 @@ function AppRoutes() {
         </div>} />
       </Routes>
     </main>
-    {!accountRoute && !startIntro && <Footer />}
+    {!accountRoute && !startIntro && !adminRoute && <Footer />}
   </CompareContext.Provider>;
 }
 

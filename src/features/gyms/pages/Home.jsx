@@ -82,7 +82,7 @@ export default function Home() {
         </div>
       </div>
     </section>
-    <nav className="explore-desktop explore-shortcuts" aria-label="Discover GYMIFY">
+    <nav className="explore-desktop explore-shortcuts" aria-label="Discover Spotter">
       {discoveryLinks.map(({ to, Icon, title, description }) => <Link to={to} key={to}>
         <Icon className="explore-shortcut-icon" size={21} aria-hidden="true" />
         <span><strong>{title}</strong><small>{description}</small></span>
@@ -133,7 +133,7 @@ export default function Home() {
         <Building2 size={22} aria-hidden="true" />
         <h2>Your gym. Their next beginning.</h2>
         <p>Own a gym in Naga City? Help local gym-goers discover your space.</p>
-        <Link className="text-link" to="/partners">Partner with GYMIFY <ArrowUpRight size={16} /></Link>
+        <Link className="text-link" to="/partners">Partner with Spotter <ArrowUpRight size={16} /></Link>
       </section>
     </div>
   </div>;

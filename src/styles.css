@@ -2005,7 +2005,7 @@ input::placeholder{
     .nav-links { max-height: calc(100dvh - 75px); overflow-y: auto; }
 }
 
-/* Consistent GYMIFY UI system */
+/* Consistent Spotter UI system */
 :root {
     --page-gutter: clamp(20px, 4vw, 52px);
     --page-space: clamp(40px, 6vw, 76px);

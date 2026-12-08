@@ -65,6 +65,7 @@ export default function Navbar() {
     try {
       await logout();
       setPanel(null);
+      navigate('/welcome', { replace: true });
       notify('You have been signed out.');
     } catch (error) {
       notify(error.message || 'Could not sign out. Please try again.', 'error');

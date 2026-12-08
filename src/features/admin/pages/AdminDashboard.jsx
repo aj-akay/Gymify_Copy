@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, Building2, Check, Clock3, Dumbbell, RefreshCw, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowUpRight, Bell, Building2, Check, Clock3, CreditCard, Dumbbell, LayoutDashboard, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
 import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
@@ -14,10 +14,18 @@ const trainerFilters = [
 const inquiryFilters = [
   { value: 'pending', label: 'New' },
   { value: 'under_review', label: 'Under review' },
-  { value: 'approved', label: 'Approved' },
+  { value: 'onboarding_invited', label: 'Form sent' },
+  { value: 'details_received', label: 'Details received' },
+  { value: 'profile_setup', label: 'Profile setup' },
+  { value: 'published', label: 'Published' },
   { value: 'declined', label: 'Declined' },
+  { value: 'closed', label: 'Closed' },
 ];
-const inquiryStatusLabels = { pending: 'Received', under_review: 'Under review', approved: 'Approved', declined: 'Declined' };
+const inquiryStatusLabels = {
+  pending: 'New inquiry', under_review: 'Under review', onboarding_invited: 'Onboarding invited',
+  details_received: 'Details received', profile_setup: 'Profile setup', published: 'Published',
+  declined: 'Declined', closed: 'Closed',
+};
 
 function formatDate(value) {
   if (!value) return 'Date unavailable';
@@ -28,12 +36,14 @@ export default function AdminDashboard({ initialSection = 'overview' }) {
   const { user, demo } = useAuth();
   if (user?.role !== 'admin') {
     return <div className="container discovery-page support-page"><header className="discovery-heading"><h1>Admin access required</h1>
-      <p>This page is available to GYMIFY administrators.</p></header><Link className="button button-secondary support-action" to="/">Return to GYMIFY</Link></div>;
+      <p>This page is available to Spotter administrators.</p></header><Link className="button button-secondary support-action" to="/">Return to Spotter</Link></div>;
   }
-  return <AdminWorkspace key={user.id} initialSection={initialSection} demo={demo} />;
+  return <AdminWorkspace key={user.id} initialSection={initialSection} demo={demo} user={user} />;
 }
 
-function AdminWorkspace({ initialSection, demo }) {
+function AdminWorkspace({ initialSection, demo, user }) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   const notify = useToast();
   const [section, setSection] = useState(initialSection);
   const [trainerFilter, setTrainerFilter] = useState('pending');
@@ -46,6 +56,7 @@ function AdminWorkspace({ initialSection, demo }) {
   const [refreshing, setRefreshing] = useState(false);
   const [busyKey, setBusyKey] = useState('');
   const [error, setError] = useState('');
+  const [featureError, setFeatureError] = useState('');
   const [lastChecked, setLastChecked] = useState(null);
   const hasLoaded = useRef(false);
   const lastPendingIds = useRef({ trainers: new Set(), inquiries: new Set() });
@@ -57,12 +68,14 @@ function AdminWorkspace({ initialSection, demo }) {
       memberRequest('/admin/trainers'),
       memberRequest('/admin/partnership-inquiries'),
     ]);
-    const [planResult, subscriptionResult] = await Promise.all([
+    const [planState, subscriptionState] = await Promise.allSettled([
       memberRequest('/admin/business-plan-requests'),
       memberRequest('/admin/business-subscriptions'),
     ]);
-    const nextPlanRequests = Array.isArray(planResult) ? planResult : [];
-    const nextSubscriptions = Array.isArray(subscriptionResult) ? subscriptionResult : [];
+    const nextPlanRequests = planState.status === 'fulfilled' && Array.isArray(planState.value) ? planState.value : [];
+    const nextSubscriptions = subscriptionState.status === 'fulfilled' && Array.isArray(subscriptionState.value) ? subscriptionState.value : [];
+    const featureErrors = [planState, subscriptionState].filter((result) => result.status === 'rejected')
+      .map((result) => result.reason?.message || 'Could not load business plan tools.');
     const nextTrainers = Array.isArray(trainerResult) ? trainerResult : [];
     const nextInquiries = Array.isArray(inquiryResult) ? inquiryResult : [];
     const pendingTrainerIds = new Set(nextTrainers.filter((item) => item.verification_status === 'pending').map((item) => item.user_id));
@@ -81,6 +94,7 @@ function AdminWorkspace({ initialSection, demo }) {
     setInquiries(nextInquiries);
     setPlanRequests(nextPlanRequests);
     setBusinessSubscriptions(nextSubscriptions);
+    setFeatureError(featureErrors.length ? [...new Set(featureErrors)].join(' ') : '');
     setLastChecked(new Date());
     setError('');
   }, [notify]);
@@ -107,7 +121,7 @@ function AdminWorkspace({ initialSection, demo }) {
   }, [load]);
 
   const pendingTrainers = trainers.filter((item) => item.verification_status === 'pending').length;
-  const pendingInquiries = inquiries.filter((item) => ['pending', 'under_review'].includes(item.status)).length;
+  const pendingInquiries = inquiries.filter((item) => ['pending', 'under_review', 'onboarding_invited', 'details_received', 'profile_setup'].includes(item.status)).length;
   const newInquiries = inquiries.filter((item) => item.status === 'pending').length;
   const reviewingInquiries = inquiries.filter((item) => item.status === 'under_review').length;
   const pendingPlans = planRequests.filter((item) => item.status === 'pending').length;
@@ -128,6 +142,11 @@ function AdminWorkspace({ initialSection, demo }) {
       setRefreshing(false);
       setLoading(false);
     }
+  }
+
+  async function signOutAdmin() {
+    try { await logout(); navigate('/welcome', { replace: true }); }
+    catch (e) { setError(e.message || 'Could not sign out. Please try again.'); }
   }
 
   async function reviewPlanPayment(item, decision) {
@@ -192,15 +211,28 @@ function AdminWorkspace({ initialSection, demo }) {
     }
   }
 
-  return <div className="container discovery-page support-page admin-reviews">
-    <header className="discovery-heading"><h1>Admin dashboard</h1>
-      <p>Review applications and create approved gym listings.</p></header>
+  return <div className="admin-app-shell">
+    <aside className="admin-sidebar">
+      <Link className="admin-brand" to="/admin"><div className="admin-brand-name"><img src="/spotter-mark.png" alt="" /><strong>SPOTTER</strong></div><span>ADMIN CONTROL</span></Link>
+      <div className="admin-sidebar-label">WORKSPACE</div>
+      <nav className="admin-sidebar-nav" aria-label="Admin workspace">
+        <button type="button" className={section === 'overview' ? 'active' : ''} aria-current={section === 'overview' ? 'page' : undefined} onClick={() => setSection('overview')}><LayoutDashboard size={18} />Overview</button>
+        <button type="button" className={section === 'gyms' ? 'active' : ''} aria-current={section === 'gyms' ? 'page' : undefined} onClick={() => setSection('gyms')}><Building2 size={18} />Gym profiles</button>
+        <button type="button" className={section === 'inquiries' ? 'active' : ''} aria-current={section === 'inquiries' ? 'page' : undefined} onClick={() => setSection('inquiries')}><Bell size={18} />Gym inquiries{pendingInquiries > 0 && <span>{pendingInquiries}</span>}</button>
+        <button type="button" className={section === 'trainers' ? 'active' : ''} aria-current={section === 'trainers' ? 'page' : undefined} onClick={() => setSection('trainers')}><UserRound size={18} />Coach approvals{pendingTrainers > 0 && <span>{pendingTrainers}</span>}</button>
+        <button type="button" className={section === 'plans' ? 'active' : ''} aria-current={section === 'plans' ? 'page' : undefined} onClick={() => setSection('plans')}><CreditCard size={18} />Plans & payments{pendingPlans > 0 && <span>{pendingPlans}</span>}</button>
+      </nav>
+      <div className="admin-sidebar-account"><span>ADMIN ACCOUNT</span><strong>{user?.name || 'Administrator'}</strong><button type="button" onClick={signOutAdmin}><LogOut size={16} />Sign out</button></div>
+    </aside>
+    <div className="admin-main-column">
+      <header className="admin-topbar"><div><span>SPOTTER OPERATIONS</span><h1>{section === 'overview' ? 'Overview' : section === 'gyms' ? 'Gym profiles' : section === 'inquiries' ? 'Gym inquiries' : section === 'trainers' ? 'Coach approvals' : 'Plans & payments'}</h1></div><Link to="/gyms">View public app <ArrowUpRight size={16} /></Link></header>
+      <div className="admin-content admin-reviews">
 
     <div className={`admin-notification-bar ${totalPending ? 'has-pending' : 'all-clear'}`} role="status" aria-live="polite">
       <span className="admin-notification-icon"><Bell size={20} aria-hidden="true" /></span>
       <div className="admin-notification-copy">
-        <strong>{loading ? 'Checking for new requests…' : error && !lastChecked ? 'Could not check for new requests' : totalPending ? `${totalPending} ${totalPending === 1 ? 'item needs' : 'items need'} your attention` : 'You’re all caught up'}</strong>
-        <span>{loading ? 'Loading the latest submissions.' : `${pendingTrainers} trainer profiles · ${pendingInquiries} open gym inquiries · ${pendingPlans} plan payments${lastChecked ? ` · checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`}</span>
+        <strong>{loading ? 'Checking for new requests…' : error && !lastChecked ? 'Could not check for new requests' : featureError ? 'Some business queues need setup' : totalPending ? `${totalPending} ${totalPending === 1 ? 'item needs' : 'items need'} your attention` : 'You’re all caught up'}</strong>
+        <span>{loading ? 'Loading the latest submissions.' : `${pendingTrainers} trainer profiles · ${pendingInquiries} open gym inquiries${featureError ? ' · business payment queues unavailable' : ` · ${pendingPlans} plan payments`}${lastChecked ? ` · checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`}</span>
       </div>
       <button className="admin-refresh-button" type="button" onClick={refreshNow} disabled={refreshing || loading}>
         <RefreshCw size={16} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />{refreshing ? 'Checking…' : 'Refresh'}
@@ -208,14 +240,7 @@ function AdminWorkspace({ initialSection, demo }) {
     </div>
 
     {error && <p className="form-error" role="alert">{error}</p>}
-
-    <nav className="admin-dashboard-tabs" aria-label="Admin dashboard sections">
-      <button type="button" className={section === 'overview' ? 'active' : ''} aria-pressed={section === 'overview'} onClick={() => setSection('overview')}>Overview</button>
-      <button type="button" className={section === 'trainers' ? 'active' : ''} aria-pressed={section === 'trainers'} onClick={() => setSection('trainers')}>Trainer profiles <span>{pendingTrainers}</span></button>
-      <button type="button" className={section === 'inquiries' ? 'active' : ''} aria-pressed={section === 'inquiries'} onClick={() => setSection('inquiries')}>Gym inquiries <span>{pendingInquiries}</span></button>
-      <button type="button" className={section === 'gyms' ? 'active' : ''} aria-pressed={section === 'gyms'} onClick={() => setSection('gyms')}>Create gym profile</button>
-      <button type="button" className={section === 'plans' ? 'active' : ''} aria-pressed={section === 'plans'} onClick={() => setSection('plans')}>Plan payments <span>{pendingPlans}</span></button>
-    </nav>
+    {featureError && <p className="form-error" role="alert">Business plan payment and subscription tools are unavailable: {featureError} Apply the business tier and admin subscription migrations in Supabase, then refresh.</p>}
 
     {section === 'overview' && <section className="admin-overview" aria-labelledby="admin-overview-title">
       <h2 id="admin-overview-title">Review queue</h2>
@@ -238,13 +263,13 @@ function AdminWorkspace({ initialSection, demo }) {
     {section === 'gyms' && <GymCreateForm />}
 
     {section === 'plans' && <section aria-labelledby="admin-plan-payments-title"><div className="admin-section-heading"><div><h2 id="admin-plan-payments-title">Business plan payments and subscriptions</h2><p>Approving a new verified payment renews or starts the plan for 30 days. Cancellation keeps the current benefits active until the paid-through date. Owners receive email updates.</p></div></div>
-      {loading ? <p role="status">Loading payment requests…</p> : !planRequests.length ? <div className="admin-review-empty"><h2>No business plan payments yet.</h2><p>Submitted requests will appear here for manual review.</p></div> : <div className="admin-review-list">{planRequests.map((item) => <article className="admin-review-card" key={item.id}>
+      {loading ? <p role="status">Loading payment requests…</p> : featureError && !planRequests.length ? <div className="admin-review-empty"><h2>Payment tools need setup.</h2><p>Run the business plan migrations in Supabase before reviewing these requests.</p></div> : !planRequests.length ? <div className="admin-review-empty"><h2>No business plan payments yet.</h2><p>Submitted requests will appear here for manual review.</p></div> : <div className="admin-review-list">{planRequests.map((item) => <article className="admin-review-card" key={item.id}>
         <div className="admin-review-heading"><div className="admin-review-avatar"><Building2 size={23} aria-hidden="true" /></div><div><span className={`admin-review-status status-${item.status}`}>{item.status}</span><h3>{item.tier} · ₱{Number(item.amount).toLocaleString()}</h3><p>Submitted {formatDate(item.submitted_at)}</p></div></div>
         <div className="admin-review-details"><div><strong>Business account</strong><span>{item.display_name || item.user_id}</span></div><div><strong>Email</strong>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : <span>Unavailable</span>}</div><div><strong>GCash reference</strong><span>{item.payment_reference}</span></div></div>
         {item.status === 'pending' && <div className="admin-review-actions"><button className="button" disabled={Boolean(busyKey)} onClick={() => reviewPlanPayment(item, 'approved')}>{busyKey === `plan:${item.id}` ? 'Updating…' : 'Verify & activate'}</button><button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewPlanPayment(item, 'declined')}>Decline payment</button></div>}
       </article>)}</div>}
       <div className="admin-section-heading business-subscription-heading"><div><h2>Active business subscriptions</h2><p>Schedule cancellation at the end of a paid period or resume a scheduled cancellation.</p></div></div>
-      {loading ? <p role="status">Loading active subscriptions…</p> : !businessSubscriptions.length ? <div className="admin-review-empty"><h2>No active subscriptions.</h2><p>Verified Better and Best plans appear here.</p></div> : <div className="admin-review-list">{businessSubscriptions.map((subscription) => {
+      {loading ? <p role="status">Loading active subscriptions…</p> : featureError && !businessSubscriptions.length ? <div className="admin-review-empty"><h2>Subscription controls need setup.</h2><p>Run the admin subscription migration in Supabase before managing cancellations.</p></div> : !businessSubscriptions.length ? <div className="admin-review-empty"><h2>No active subscriptions.</h2><p>Verified Better and Best plans appear here.</p></div> : <div className="admin-review-list">{businessSubscriptions.map((subscription) => {
         const key = `subscription:${subscription.user_id}`;
         const active = subscription.status === 'active' && new Date(subscription.current_period_end) > new Date();
         return <article className="admin-review-card" key={subscription.user_id}>
@@ -286,13 +311,13 @@ function AdminWorkspace({ initialSection, demo }) {
     </section>}
 
     {section === 'inquiries' && <section aria-labelledby="admin-inquiries-title">
-      <div className="admin-section-heading"><div><h2 id="admin-inquiries-title">Gym partnership inquiries</h2><p>Mark submissions received, move them into review, then approve or decline. Approval records the inquiry review; it does not create a gym listing or account.</p></div></div>
+      <div className="admin-section-heading"><div><h2 id="admin-inquiries-title">Gym partnership inquiries</h2><p>Move each inquiry through review, form sent, details received, profile setup, and published. Send the Google Form yourself before marking it sent. Create the gym profile in the Gyms section before marking it published.</p></div></div>
       <div className="admin-review-filters" aria-label="Filter gym inquiries">
         {inquiryFilters.map((item) => <button type="button" key={item.value} className={inquiryFilter === item.value ? 'active' : ''} aria-pressed={inquiryFilter === item.value} onClick={() => setInquiryFilter(item.value)}>
           {item.label}{item.value === 'pending' && <span className="admin-review-count">{newInquiries}</span>}{item.value === 'under_review' && <span className="admin-review-count">{reviewingInquiries}</span>}
         </button>)}
       </div>
-      {loading ? <p role="status">Loading gym inquiries…</p> : !visibleInquiries.length ? <div className="admin-review-empty"><h2>{inquiryFilter === 'pending' ? 'No new inquiries.' : `No ${inquiryFilter} inquiries.`}</h2><p>New gym partnership submissions will appear here.</p></div> :
+      {loading ? <p role="status">Loading gym inquiries…</p> : !visibleInquiries.length ? <div className="admin-review-empty"><h2>{inquiryFilter === 'pending' ? 'No new inquiries.' : `No ${inquiryStatusLabels[inquiryFilter]?.toLowerCase() || inquiryFilter} inquiries.`}</h2><p>New gym partnership submissions will appear here.</p></div> :
         <div className="admin-review-list">{visibleInquiries.map((inquiry) => {
           const key = `inquiry:${inquiry.id}`;
           return <article className="admin-review-card admin-inquiry-card" key={inquiry.id}>
@@ -309,12 +334,18 @@ function AdminWorkspace({ initialSection, demo }) {
             {inquiry.message && <p className="admin-review-bio">{inquiry.message}</p>}
             <div className="admin-review-actions">
               {inquiry.status === 'pending' && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'under_review')}><Clock3 size={16} />{busyKey === key ? 'Updating…' : 'Start review'}</button>}
-              {inquiry.status !== 'approved' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'approved')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Approve inquiry'}</button>}
-              {inquiry.status !== 'declined' && inquiry.status !== 'approved' && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'declined')}><X size={16} />{busyKey === key ? 'Updating…' : 'Decline'}</button>}
-              {inquiry.status === 'declined' && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'under_review')}><Clock3 size={16} />{busyKey === key ? 'Updating…' : 'Reopen review'}</button>}
+              {inquiry.status === 'under_review' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'onboarding_invited')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Mark form sent'}</button>}
+              {inquiry.status === 'onboarding_invited' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'details_received')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Mark details received'}</button>}
+              {inquiry.status === 'details_received' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'profile_setup')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Start profile setup'}</button>}
+              {inquiry.status === 'profile_setup' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'published')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Mark published'}</button>}
+              {['pending', 'under_review', 'onboarding_invited', 'details_received', 'profile_setup'].includes(inquiry.status) && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'declined')}><X size={16} />{busyKey === key ? 'Updating…' : 'Decline'}</button>}
+              {inquiry.status === 'onboarding_invited' && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'closed')}><X size={16} />{busyKey === key ? 'Updating…' : 'Close inquiry'}</button>}
+              {['declined', 'closed'].includes(inquiry.status) && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'under_review')}><Clock3 size={16} />{busyKey === key ? 'Updating…' : 'Reopen review'}</button>}
             </div>
           </article>;
         })}</div>}
     </section>}
+      </div>
+    </div>
   </div>;
 }

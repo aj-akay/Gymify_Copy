@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Camera, Check, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { memberRequest } from '../../../services/memberApi';
+import { supabase } from '../../../lib/supabase';
 
 const initialValues = {
   id: '', name: '', area: '', address: '', category: '', monthly: '', day: '',
-  description: '', hours: '', image: '', contactUrl: '', equipment: '', amenities: '',
+  description: '', hours: '', contactUrl: '', equipment: '', amenities: '',
 };
 
 function slugify(value) {
@@ -22,6 +23,16 @@ export default function GymCreateForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [createdId, setCreatedId] = useState('');
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [imageError, setImageError] = useState('');
+
+  useEffect(() => {
+    if (!imageFile) { setImagePreview(''); return; }
+    const preview = URL.createObjectURL(imageFile);
+    setImagePreview(preview);
+    return () => URL.revokeObjectURL(preview);
+  }, [imageFile]);
 
   function update(name, value) {
     setValues((current) => ({
@@ -31,12 +42,41 @@ export default function GymCreateForm() {
     }));
   }
 
+  function chooseImage(event) {
+    const file = event.target.files?.[0];
+    setImageError('');
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setImageError('Choose a JPG, PNG, or WebP image.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError('Gym photos must be 5 MB or smaller.');
+      event.target.value = '';
+      return;
+    }
+    setImageFile(file);
+  }
+
   async function submit(event) {
     event.preventDefault();
     setBusy(true); setError(''); setCreatedId('');
+    let uploadedPath = '';
     try {
+      if (!imageFile) throw new Error('Choose a gym photo before publishing the profile.');
+      if (!supabase) throw new Error('Photo uploads are temporarily unavailable.');
+      const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[imageFile.type];
+      uploadedPath = `gyms/${values.id}/${crypto.randomUUID()}.${extension}`;
+      const bucket = supabase.storage.from('gym-images');
+      const { error: uploadError } = await bucket.upload(uploadedPath, imageFile, {
+        upsert: false, contentType: imageFile.type, cacheControl: '3600',
+      });
+      if (uploadError) throw new Error('We couldn’t upload the gym photo. Check your connection and try again.');
+      const image = bucket.getPublicUrl(uploadedPath).data.publicUrl;
       const result = await memberRequest('/admin/gyms', { method: 'POST', body: {
         ...values,
+        image,
         monthly: Number(values.monthly),
         day: Number(values.day),
         equipment: splitList(values.equipment),
@@ -45,7 +85,11 @@ export default function GymCreateForm() {
       setCreatedId(result.id);
       setValues(initialValues);
       setSlugEdited(false);
+      setImageFile(null);
+      setImageError('');
+      uploadedPath = '';
     } catch (requestError) {
+      if (uploadedPath && supabase) await supabase.storage.from('gym-images').remove([uploadedPath]).catch(() => {});
       setError(requestError.message || 'Could not create this gym listing. Check the details and try again.');
     } finally {
       setBusy(false);
@@ -74,8 +118,15 @@ export default function GymCreateForm() {
       </div>
       <label>Description<textarea rows={4} maxLength={4000} value={values.description} onChange={(event) => update('description', event.target.value)} /></label>
       <label>Opening hours<input maxLength={250} placeholder="e.g. Mon–Sat, 6:00 AM–10:00 PM" value={values.hours} onChange={(event) => update('hours', event.target.value)} /></label>
-      <label>Gym photo URL<input required type="url" pattern="https://.*" placeholder="https://…" value={values.image} onChange={(event) => update('image', event.target.value)} />
-        <small>Use a direct, publicly accessible HTTPS image link.</small></label>
+      <div className="admin-gym-photo-field">
+        <span className="admin-gym-photo-label">Main gym photo</span>
+        <div className="admin-gym-photo-picker">
+          {imagePreview ? <img src={imagePreview} alt="Selected gym photo preview" /> : <span className="admin-gym-photo-placeholder"><Camera size={22} aria-hidden="true" /></span>}
+          <div><label className="admin-gym-photo-button">{imageFile ? 'Choose a different photo' : 'Choose a photo'}<input required={!imageFile} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} /></label>
+            <small>JPG, PNG, or WebP · up to 5 MB. Spotter stores it securely and displays it on the public listing.</small></div>
+        </div>
+        {imageError && <p className="form-error" role="alert">{imageError}</p>}
+      </div>
       <label>Contact or social page URL <span className="optional">(optional)</span><input type="url" pattern="https://.*" placeholder="https://…" value={values.contactUrl} onChange={(event) => update('contactUrl', event.target.value)} /></label>
       <label>Facilities or equipment <span className="optional">(comma-separated)</span><input placeholder="Free weights, squat racks, treadmills" value={values.equipment} onChange={(event) => update('equipment', event.target.value)} /></label>
       <label>Amenities <span className="optional">(comma-separated)</span><input placeholder="Showers, lockers, parking" value={values.amenities} onChange={(event) => update('amenities', event.target.value)} /></label>

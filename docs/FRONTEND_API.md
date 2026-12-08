@@ -12,7 +12,7 @@ The frontend Supabase client uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_AN
 - Trainer signup creates a pending profile. Only verified/approved profiles appear publicly. Contact details and weekly availability are private until an accepted connection.
 - Free gym-goer accounts can create 5 combined trainer connection/session requests per month. Active Premium users can create 20. Session requests require an accepted connection and fit the trainer's available schedule.
 - Gym partnership inquiries are public and consent-based. An inquiry does not create an account or grant access. Admins review inquiries and trainer profiles in `/admin`; gym-partner access is assigned only after a partner user and gym record exist.
-- Premium billing is for the GYMIFY app plan only: a one-time ₱175 purchase grants 30 days and does not auto-renew. PayMongo Hosted Checkout offers GCash, cards, Maya, and QR Ph when enabled for the merchant account. Gym memberships and trainer-session payments are arranged directly with the providers.
+- Premium billing is for the Spotter app plan only: a one-time ₱175 purchase grants 30 days and does not auto-renew. PayMongo Hosted Checkout offers GCash, cards, Maya, and QR Ph when enabled for the merchant account. Gym memberships and trainer-session payments are arranged directly with the providers.
 
 ## Configuration and verification
 

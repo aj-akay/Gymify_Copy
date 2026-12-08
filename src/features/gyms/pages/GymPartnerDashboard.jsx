@@ -37,7 +37,7 @@ export default function GymPartnerDashboard() {
   return <div className="container discovery-page support-page trainer-workspace">
     <header className="discovery-heading"><div><h1>Gym owner dashboard</h1><p>Keep your approved gym information current and see how customers engage with your listing.</p></div><span className="support-chip">{plan.tier === 'free' ? 'Good · Free' : `${plan.tier} plan`}</span></header>
     {error && <p className="form-error" role="alert">{error}</p>}{notice && <p className="form-success" role="status">{notice}</p>}
-    {!gyms.length && <section className="profile-panel"><h2>No gym profile assigned yet</h2><p>GYMIFY admins create and assign approved gym profiles after reviewing your submission.</p><Link to="/partners">Gym partnership information</Link></section>}
+    {!gyms.length && <section className="profile-panel"><h2>No gym profile assigned yet</h2><p>Spotter admins create and assign approved gym profiles after reviewing your submission.</p><Link to="/partners">Gym partnership information</Link></section>}
     {gyms.map((gym) => <form className="profile-panel support-form" key={gym.id} onSubmit={(event) => save(event, gym)}>
       <fieldset disabled={busy}><legend>{gym.name}</legend><p>Basic listing details are available on every plan. Admin-managed identity, pricing, location, and approval stay protected.</p>
         <label>Description<textarea name="description" rows={4} maxLength={4000} defaultValue={gym.description || ''} /></label>

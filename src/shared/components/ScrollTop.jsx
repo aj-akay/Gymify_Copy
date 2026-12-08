@@ -29,7 +29,7 @@ export default function ScrollTop() {
       || (pathname.startsWith('/gyms/') ? 'Gym details'
         : pathname.startsWith('/trainers/') ? 'Coach profile'
         : pathname.startsWith('/admin') ? 'Admin dashboard' : 'Page not found');
-    document.title = 'GYMIFY — ' + name;
+    document.title = 'Spotter — ' + name;
   }, [pathname, hash]);
   return null;
 }

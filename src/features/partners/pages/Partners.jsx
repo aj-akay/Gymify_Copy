@@ -12,7 +12,7 @@ export default function Partners() {
     <div className="partner-layout">
       <div className="support-stack">
         <header className="discovery-heading partner-intro">
-          <h1>List your gym on GYMIFY</h1>
+          <h1>List your gym on Spotter</h1>
           <p>Introduce your gym to people looking for their next place to train in Naga City.</p>
         </header>
         <ul className="partner-benefits">{benefits.map(([Icon, title, body]) => <li key={title}>

@@ -54,8 +54,11 @@ footer, .site-footer, .form-panel, .plan-card, .plan-card-premium, .demo-schedul
 .demo-mode-banner strong { color: var(--accent); }
 .demo-mode-banner button { min-height: 44px; }
 .app-header-inner { min-height: var(--header-height); max-width: var(--content-width); position: relative; display: flex; align-items: center; justify-content: space-between; }
-.app-brand { display: block; width: 120px; margin-left: -6px; }
-.app-brand img { display: block; width: 100%; height: auto; }
+.spotter-wordmark { display: inline-flex; align-items: center; gap: 9px; color: inherit; font: 700 20px/1 "Doppio One", Inter, sans-serif; letter-spacing: .025em; text-transform: uppercase; white-space: nowrap; }
+.spotter-mark { display: block; width: 1.8em; aspect-ratio: 1; flex: none; border-radius: 50%; object-fit: cover; }
+.app-brand { display: flex; width: auto; min-height: 44px; align-items: center; margin-left: -6px; }
+.app-brand .spotter-wordmark { font-size: 19px; }
+.app-brand .spotter-mark { width: 37px; }
 .app-header-actions { display: flex; gap: 4px; margin-right: -8px; }
 .app-header-actions button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-sm); }
 .app-header-actions button:hover, .app-header-actions button[aria-expanded="true"] { background: var(--surface); }

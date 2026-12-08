@@ -6,7 +6,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 }
 
 const server = createApp().listen(port, () => {
-  console.log(`GYMIFY API listening on http://localhost:${port}/api/v1`);
+  console.log(`Spotter API listening on http://localhost:${port}/api/v1`);
 });
 
 function stopServer() {

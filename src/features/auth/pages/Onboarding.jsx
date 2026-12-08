@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import logo from '../../../shared/assets/brand.png';
+import SpotterWordmark from '../../../shared/components/SpotterWordmark';
 import coachImage from '../assets/intro-coach.png';
 import gymImage from '../assets/intro-gym.png';
 import compareImage from '../assets/intro-compare.png';
@@ -33,13 +33,13 @@ export default function Onboarding() {
     navigate(path, { replace: true });
   }
 
-  return <section className={'intro-view intro-' + current.name} aria-label="Introduction to GYMIFY">
+  return <section className={'intro-view intro-' + current.name} aria-label="Introduction to Spotter">
     <img key={current.image} className="intro-photo" src={current.image} alt=""
       onLoad={() => setReady(true)} onError={() => setReady(true)} />
     <div className="intro-shade" />
     {import.meta.env.DEV && demo && <p className="account-demo-label">Development demo</p>}
     {ready ? <>
-      <img className="intro-brand" src={logo} alt="GYMIFY" />
+      <SpotterWordmark className="intro-brand" />
       <div className="intro-content">
         <h1 tabIndex={-1} ref={heading}>{current.title}</h1>
         <p>{current.description}</p>

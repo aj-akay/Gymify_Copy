@@ -25,11 +25,11 @@ export default function InquiryForm() {
       } });
       const delivery = result?.emailDelivery || {};
       const successMessage = delivery.owner && delivery.admin
-        ? 'Inquiry received. We emailed you a confirmation and notified the GYMIFY review team.'
+        ? 'Inquiry received. We emailed you a confirmation and notified the Spotter review team.'
         : delivery.owner
           ? 'Inquiry received and confirmation emailed. The team will review it in the admin dashboard.'
           : delivery.admin
-            ? 'Inquiry received and sent to the GYMIFY review team. Email confirmation is temporarily unavailable; the team will contact you with updates.'
+            ? 'Inquiry received and sent to the Spotter review team. Email confirmation is temporarily unavailable; the team will contact you with updates.'
             : 'Inquiry received and saved. Email updates are not configured yet; the team will review it and contact you using the details provided.';
       setMessage(successMessage);
       form.reset();
@@ -53,7 +53,7 @@ export default function InquiryForm() {
       </div>
       <label>Gym location in Naga City<input name="location" required maxLength={250} placeholder="Street or barangay" /></label>
       <label><span>Message <span className="optional">(optional)</span></span><textarea name="message" rows={4} maxLength={2000} placeholder="Tell us a little about your gym or ask a question." /></label>
-      <label className="consent-label"><input name="consent" type="checkbox" required /><span>I agree that GYMIFY may use these details to respond to my partnership inquiry.</span></label>
+      <label className="consent-label"><input name="consent" type="checkbox" required /><span>I agree that Spotter may use these details to respond to my partnership inquiry.</span></label>
       {error && <p role="alert" className="form-error">{error}</p>}
       {message && <p role="status" className="form-success">{message}</p>}
       <button type="submit" className="button" disabled={busy}>{busy ? 'Sending...' : inquiryApiEnabled ? 'Send inquiry' : 'Check form (preview)'}</button>

@@ -1,6 +1,6 @@
-# GYMIFY
+# Spotter
 
-GYMIFY is a gym and trainer discovery app for Naga City, Philippines. The production architecture uses a React/Vite frontend and Express API on Vercel, Supabase for Postgres and authentication, and PayMongo for GYMIFY's optional Premium purchases. Gym listings in the initial migration are illustrative samples, not verified businesses.
+Spotter is a gym and trainer discovery app for Naga City, Philippines. The production architecture uses a React/Vite frontend and Express API on Vercel, Supabase for Postgres and authentication, and PayMongo for Spotter's optional Premium purchases. Gym listings in the initial migration are illustrative samples, not verified businesses.
 
 ## Source layout
 
@@ -59,7 +59,7 @@ To return to real services, remove the flag or set it to `false` and restart Vit
 
 ## Set up PayMongo Premium
 
-GYMIFY Premium is a one-time **₱175 purchase for 30 days**. It does not auto-renew; customers can renew manually, including early (extra days are added to the current expiry). Hosted Checkout offers GCash, cards, Maya, and QR Ph when those methods are enabled on the PayMongo account. Configure the server with `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET`; use test-mode values during development.
+Spotter Premium is a one-time **₱175 purchase for 30 days**. It does not auto-renew; customers can renew manually, including early (extra days are added to the current expiry). Hosted Checkout offers GCash, cards, Maya, and QR Ph when those methods are enabled on the PayMongo account. Configure the server with `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET`; use test-mode values during development.
 
 Run [`supabase/migrations/20261118000000_paymongo_premium_checkout.sql`](./supabase/migrations/20261118000000_paymongo_premium_checkout.sql) in Supabase SQL Editor after the initial schema. Register a PayMongo test webhook at `https://YOUR-APP-DOMAIN/api/v1/billing/webhook` for `checkout_session.payment.paid`, then copy that endpoint's signing secret to `PAYMONGO_WEBHOOK_SECRET`. The webhook is the source of truth for activating or extending Premium; returning from checkout alone never grants access. Test with PayMongo test keys and the webhook test event before using live keys.
 
@@ -104,7 +104,7 @@ Vercel deploys the frontend and API together, but it does not create/configure t
   );
   ```
 - Trainer accounts and profiles start unapproved. Verify qualifications and identity out-of-band before setting `trainer_profiles.verification_status` to `approved` in the Supabase dashboard. Only then do they appear in public discovery.
-- Trainers and gym-goers arrange gym membership and trainer-session payments directly. GYMIFY collects only for its 30-day Premium app pass. Contact details and trainer availability are private until a connection is accepted.
+- Trainers and gym-goers arrange gym membership and trainer-session payments directly. Spotter collects only for its 30-day Premium app pass. Contact details and trainer availability are private until a connection is accepted.
 - Establish privacy/retention, support, incident response, and account deletion procedures before collecting real customer data. Use a paid Supabase plan with backups/PITR appropriate to the business, test restores, monitor PayMongo webhook failures, and review database access regularly.
 
 The current Premium quota is 5 combined trainer connection/session requests per month on Free and 20 on Premium. Gym browsing is free. The service does not collect gym or trainer fees.

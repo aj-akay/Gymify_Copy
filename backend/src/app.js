@@ -78,7 +78,7 @@ async function sendInquiryEmail(to, subject, text) {
       secure: true,
       auth: { user: gmailUser, pass: gmailAppPassword },
     });
-    await transport.sendMail({ from: `GYMIFY <${gmailUser}>`, to, subject, text });
+    await transport.sendMail({ from: `Spotter <${gmailUser}>`, to, subject, text });
     return true;
   }
   const response = await fetch('https://api.resend.com/emails', {
@@ -107,10 +107,14 @@ async function sendInquiryEmails(messages, logger) {
 }
 
 const inquiryStatusCopy = {
-  pending: { subject: 'We received your GYMIFY gym inquiry', message: 'Your gym inquiry has been received. Our team will review it and contact you with updates.' },
-  under_review: { subject: 'Your GYMIFY gym inquiry is under review', message: 'Our team has started reviewing your gym inquiry. We will contact you when there is another update.' },
-  approved: { subject: 'Your GYMIFY gym inquiry was approved', message: 'Your gym partnership inquiry has been approved. Our team will contact you with the next steps for updating or creating your listing.' },
-  declined: { subject: 'Update on your GYMIFY gym inquiry', message: 'Our team has completed its review of your gym inquiry. Please reply to this email if you would like more information or want to discuss it further.' },
+  pending: { subject: 'We received your Spotter gym inquiry', message: 'Your gym inquiry has been received. Our team will review it and contact you with updates.' },
+  under_review: { subject: 'Your Spotter gym inquiry is under review', message: 'Our team has started reviewing your gym inquiry. We will contact you when there is another update.' },
+  onboarding_invited: { subject: 'Next step for your Spotter gym inquiry', message: 'We would like to move forward with your gym partnership. Our team has sent you a separate Google Form to collect the details for your gym profile. After we receive and review your submission, our admin team will create and publish your profile. This does not mean your profile is already published.' },
+  details_received: { subject: 'Spotter received your gym details', message: 'We have received the details for your gym profile. Our admin team will review the information and prepare your listing. We will contact you if anything needs clarification.' },
+  profile_setup: { subject: 'Your Spotter gym profile is being prepared', message: 'Our admin team is preparing your gym profile from the information you submitted. We will let you know when it is published.' },
+  published: { subject: 'Your gym profile is live on Spotter', message: 'Your gym profile has been published and is now available to gym-goers. You can contact Spotter if you need to request a profile change.' },
+  declined: { subject: 'Update on your Spotter gym inquiry', message: 'Our team has completed its review of your gym inquiry. Please reply to this email if you would like more information or want to discuss it further.' },
+  closed: { subject: 'Update on your Spotter gym inquiry', message: 'We are closing this inquiry for now. If you would still like to list your gym on Spotter, reply to this email and our team can help you continue.' },
 };
 
 async function paymongoRequest(path, { method = 'GET', body, idempotencyKey } = {}) {
@@ -747,11 +751,11 @@ export function createApp({ logger = console } = {}) {
       const emailDelivery = await sendInquiryEmails([
         {
           label: 'owner', to: inquiry.email, subject: inquiryStatusCopy.pending.subject,
-          text: `Hello ${inquiry.contactName},\n\n${inquiryStatusCopy.pending.message}\n\nGym: ${inquiry.gymName}\nReference: ${inquiryId || 'submitted'}\n\nGYMIFY`,
+          text: `Hello ${inquiry.contactName},\n\n${inquiryStatusCopy.pending.message}\n\nGym: ${inquiry.gymName}\nReference: ${inquiryId || 'submitted'}\n\nSpotter`,
         },
         {
           label: 'admin', to: adminEmail, subject: `New gym partnership inquiry: ${inquiry.gymName}`,
-          text: `A new gym partnership inquiry was submitted.\n\nGym: ${inquiry.gymName}\nContact: ${inquiry.contactName}\nEmail: ${inquiry.email}\nPhone: ${inquiry.phone || 'Not provided'}\nLocation: ${inquiry.location}\nMessage: ${inquiry.message || 'No message provided.'}\nReference: ${inquiryId || 'submitted'}\n\nReview it in the GYMIFY admin dashboard.`,
+          text: `A new gym partnership inquiry was submitted.\n\nGym: ${inquiry.gymName}\nContact: ${inquiry.contactName}\nEmail: ${inquiry.email}\nPhone: ${inquiry.phone || 'Not provided'}\nLocation: ${inquiry.location}\nMessage: ${inquiry.message || 'No message provided.'}\nReference: ${inquiryId || 'submitted'}\n\nReview it in the Spotter admin dashboard.`,
         },
       ], logger);
       response.status(201).json({ data: { id: inquiryId, emailDelivery } });
@@ -827,7 +831,7 @@ export function createApp({ logger = console } = {}) {
       const adminEmail = inquiryEmailConfig().adminEmail;
       const emailDelivery = await sendInquiryEmails([{
         label: 'admin', to: adminEmail, subject: `Business plan payment to review: ${tier}`,
-        text: `A GYMIFY business plan payment is waiting for review.\n\nAccount: ${request.profile.display_name}\nPlan: ${tier}\nGCash reference: ${paymentReference}\nRequest: ${requestId}\n\nReview it in the admin dashboard.`,
+        text: `A Spotter business plan payment is waiting for review.\n\nAccount: ${request.profile.display_name}\nPlan: ${tier}\nGCash reference: ${paymentReference}\nRequest: ${requestId}\n\nReview it in the admin dashboard.`,
       }], logger);
       response.status(201).json({ data: { id: requestId, emailDelivery } });
     } catch (error) {
@@ -959,12 +963,18 @@ export function createApp({ logger = console } = {}) {
     try {
       if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
       const { data, error } = await request.db.from('business_plan_requests')
-        .select('id,user_id,tier,amount,payment_reference,status,submitted_at,reviewed_at,profiles(display_name)')
+        .select('id,user_id,tier,amount,payment_reference,status,submitted_at,reviewed_at')
         .order('submitted_at', { ascending: false }).limit(200);
       if (error) throw error;
+      const userIds = [...new Set((data || []).map((item) => item.user_id))];
+      const { data: profiles, error: profilesError } = userIds.length
+        ? await adminSupabase().from('profiles').select('id,display_name').in('id', userIds)
+        : { data: [], error: null };
+      if (profilesError) throw profilesError;
+      const names = new Map((profiles || []).map((item) => [item.id, item.display_name]));
       const requests = await Promise.all((data || []).map(async (item) => {
         const { data: account } = await adminSupabase().auth.admin.getUserById(item.user_id);
-        return { ...item, email: account?.user?.email || null, display_name: item.profiles?.display_name || 'Business account' };
+        return { ...item, email: account?.user?.email || null, display_name: names.get(item.user_id) || 'Business account' };
       }));
       response.json({ data: requests });
     } catch (error) {
@@ -1007,10 +1017,10 @@ export function createApp({ logger = console } = {}) {
       const endingDate = new Date(subscription.current_period_end).toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: 'Asia/Manila' });
       const emailDelivery = account?.user?.email ? await sendInquiryEmails([{
         label: 'owner', to: account.user.email,
-        subject: action === 'resume' ? 'Your GYMIFY plan cancellation was reversed' : 'Your GYMIFY plan is set to end',
+        subject: action === 'resume' ? 'Your Spotter plan cancellation was reversed' : 'Your Spotter plan is set to end',
         text: action === 'resume'
-          ? `Your scheduled cancellation was reversed. Your ${subscription.tier} GYMIFY plan remains active through ${endingDate}.\n\nGYMIFY`
-          : `Your ${subscription.tier} GYMIFY plan remains active through ${endingDate} and will not renew after that date. You can contact GYMIFY if you believe this was a mistake.\n\nGYMIFY`,
+          ? `Your scheduled cancellation was reversed. Your ${subscription.tier} Spotter plan remains active through ${endingDate}.\n\nSpotter`
+          : `Your ${subscription.tier} Spotter plan remains active through ${endingDate} and will not renew after that date. You can contact Spotter if you believe this was a mistake.\n\nSpotter`,
       }], logger) : { owner: false };
       response.json({ data: { ...subscription, emailDelivery: emailDelivery.owner || false } });
     } catch (error) {
@@ -1042,10 +1052,10 @@ export function createApp({ logger = console } = {}) {
         : null;
       const result = await sendInquiryEmails(email ? [{
         label: 'owner', to: email,
-        subject: decision === 'approved' ? 'Your GYMIFY business plan is active' : 'Update on your GYMIFY business plan payment',
+        subject: decision === 'approved' ? 'Your Spotter business plan is active' : 'Update on your Spotter business plan payment',
         text: decision === 'approved'
-          ? `Hello,\n\nYour ${previous.tier} GYMIFY business plan is active through ${paidThrough || 'the next 30 days'}. Your enhanced profile, analytics, and promotion features are now available.\n\nGYMIFY`
-          : `Your GYMIFY ${previous.tier} plan payment could not be verified. Please contact GYMIFY support with reference ${previous.payment_reference}.\n\nGYMIFY`,
+          ? `Hello,\n\nYour ${previous.tier} Spotter business plan is active through ${paidThrough || 'the next 30 days'}. Your enhanced profile, analytics, and promotion features are now available.\n\nSpotter`
+          : `Your Spotter ${previous.tier} plan payment could not be verified. Please contact Spotter support with reference ${previous.payment_reference}.\n\nSpotter`,
       }] : [], logger);
       response.json({ data: { id: previous.id, status: decision, emailDelivery: result.owner || false } });
     } catch (error) {
@@ -1104,8 +1114,8 @@ export function createApp({ logger = console } = {}) {
       if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
       if (!validUuid(request.params.id)) throw new RequestError(400, 'INVALID_INQUIRY_ID', 'Inquiry ID is invalid.');
       const status = request.body?.status;
-      if (!['pending', 'under_review', 'approved', 'declined'].includes(status)) {
-        throw new RequestError(400, 'INVALID_INPUT', 'Inquiry status must be pending, under_review, approved, or declined.');
+      if (!['pending', 'under_review', 'onboarding_invited', 'details_received', 'profile_setup', 'published', 'declined', 'closed'].includes(status)) {
+        throw new RequestError(400, 'INVALID_INPUT', 'Choose a valid gym inquiry workflow status.');
       }
       const { data: previous, error: lookupError } = await request.db.from('gym_partner_inquiries')
         .select('id,gym_name,contact_name,email,status').eq('id', request.params.id).maybeSingle();
@@ -1118,7 +1128,7 @@ export function createApp({ logger = console } = {}) {
       if (error) throw error;
       const emailDelivery = previous.status === status ? { owner: false } : await sendInquiryEmails([{
         label: 'owner', to: previous.email, subject: inquiryStatusCopy[status].subject,
-        text: `Hello ${previous.contact_name},\n\n${inquiryStatusCopy[status].message}\n\nGym: ${previous.gym_name}\nReference: ${previous.id}\n\nGYMIFY`,
+        text: `Hello ${previous.contact_name},\n\n${inquiryStatusCopy[status].message}\n\nGym: ${previous.gym_name}\nReference: ${previous.id}\n\nSpotter`,
       }], logger);
       response.json({ data: { ...data, emailDelivery } });
     } catch (error) {
@@ -1516,7 +1526,7 @@ export function createApp({ logger = console } = {}) {
           method: 'POST',
           idempotencyKey: `gymify-premium-${purchaseId}`,
           body: { data: { attributes: {
-            line_items: [{ currency: 'PHP', amount: 17500, name: 'GYMIFY Premium · 30 days', quantity: 1 }],
+            line_items: [{ currency: 'PHP', amount: 17500, name: 'Spotter Premium · 30 days', quantity: 1 }],
             payment_method_types: ['gcash', 'card', 'paymaya', 'qrph'],
             success_url: `${baseUrl}/plans?checkout=success`,
             cancel_url: `${baseUrl}/plans?checkout=cancelled`,

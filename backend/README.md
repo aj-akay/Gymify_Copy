@@ -1,6 +1,6 @@
-# GYMIFY API
+# Spotter API
 
-The Express API serves gym/trainer discovery and authenticated account workflows. It runs locally on Node.js 20.19+ and is also exported as a Vercel serverless function in `api/[...path].js`. Production data/auth are in Supabase Postgres; PayMongo handles GYMIFY Premium payments. The API does not use SQLite.
+The Express API serves gym/trainer discovery and authenticated account workflows. It runs locally on Node.js 20.19+ and is also exported as a Vercel serverless function in `api/[...path].js`. Production data/auth are in Supabase Postgres; PayMongo handles Spotter Premium payments. The API does not use SQLite.
 
 ## Local setup
 

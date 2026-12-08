@@ -98,6 +98,20 @@ function SupabaseAuthProvider({ children }) {
     setError('');
   }
 
+  async function loginWithProvider(provider, next) {
+    if (!['google', 'apple'].includes(provider)) throw new Error('Choose Google or Apple to continue.');
+    if (!supabase) throw new Error('Account services are unavailable. Please use email sign-in for now.');
+    const callback = '/login?oauth=true' + (next ? '&next=' + encodeURIComponent(safeReturnPath(next)) : '');
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: authRedirectUrl(callback),
+        ...(provider === 'apple' ? { scopes: 'name email' } : {}),
+      },
+    });
+    if (oauthError) throw oauthError;
+  }
+
   async function register({ name, email, password, role, next }) {
     if (!supabase) throw new Error('Set the Supabase URL and public key to connect account services.');
     const { error: signupError } = await supabase.auth.signUp({
@@ -134,7 +148,7 @@ function SupabaseAuthProvider({ children }) {
     setSessionIdentity(null);
   }
 
-  return <AuthContext.Provider value={{ user, subscription, loading, error, login, register, recoverPassword, updatePassword, refreshAccount, logout, enabled: memberApiEnabled }}>
+  return <AuthContext.Provider value={{ user, subscription, loading, error, login, loginWithProvider, register, recoverPassword, updatePassword, refreshAccount, logout, enabled: memberApiEnabled }}>
     {children}
   </AuthContext.Provider>;
 }

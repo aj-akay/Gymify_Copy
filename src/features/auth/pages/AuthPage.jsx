@@ -4,6 +4,8 @@ import { Eye, EyeOff, MailCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AccountShell from '../components/AccountShell';
 import { safeReturnPath } from '../../../services/memberApi';
+import googleMark from '../assets/google.png';
+import appleMark from '../assets/apple.png';
 import { initialLogin, initialVerification, initialRecovery, initialEmailLinkError, readEmailReturn } from '../authLinks';
 
 const labels = {
@@ -19,13 +21,15 @@ function invalidEmailLink(params, hash) {
 }
 
 export default function AuthPage({ mode = 'login' }) {
-  const { user, loading, enabled, login, register, recoverPassword, updatePassword, logout, demo: demoAccount } = useAuth();
+  const { user, loading, enabled, login, loginWithProvider, register, recoverPassword, updatePassword, logout, demo: demoAccount } = useAuth();
   const demo = import.meta.env.DEV && demoAccount;
   const [params] = useSearchParams();
   const { hash } = useLocation();
-  const verificationLink = mode === 'login' && initialVerification;
+  const oauthCallback = params.get('oauth') === 'true';
+  const verificationLink = mode === 'login' && initialVerification && !oauthCallback;
   const recoveryLink = mode === 'new-password' && initialRecovery;
-  const next = safeReturnPath(params.get('next') ?? (verificationLink ? readEmailReturn('verification') : recoveryLink ? readEmailReturn('recovery') : null));
+  const requestedNext = params.get('next') ?? (verificationLink ? readEmailReturn('verification') : recoveryLink ? readEmailReturn('recovery') : null);
+  const next = user?.role === 'admin' && !requestedNext ? '/admin' : safeReturnPath(requestedNext);
   const returnQuery = '?next=' + encodeURIComponent(next);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -48,6 +52,13 @@ export default function AuthPage({ mode = 'login' }) {
   async function useDemoAccount() {
     await login();
     setLoginFinished(true);
+  }
+
+  async function signInWithProvider(provider) {
+    if (!enabled || busy) return;
+    setError(''); setBusy(true);
+    try { await loginWithProvider(provider, requestedNext || undefined); }
+    catch (requestError) { setError(requestError.message || `Could not sign in with ${provider}.`); setBusy(false); }
   }
 
   async function submit(event) {
@@ -91,7 +102,7 @@ export default function AuthPage({ mode = 'login' }) {
     if (result === 'verification') {
       heading = 'Check your email';
       description = demo ? 'This previews the email verification step. The demo did not send an email.'
-        : 'Open the verification link in your email to finish creating your GYMIFY account.';
+        : 'Open the verification link in your email to finish creating your Spotter account.';
     } else if (result === 'recovery') {
       heading = 'Check your email';
       description = demo ? 'This previews the recovery email step. The demo did not send an email.'
@@ -108,17 +119,17 @@ export default function AuthPage({ mode = 'login' }) {
       <div className="account-result" role="status"><MailCheck size={31} aria-hidden="true" /><p>{description}</p></div>
       {error && <p className="account-error" role="alert">{error}</p>}
       {import.meta.env.DEV && demo && result === 'recovery' && <Link className="account-primary button" to={'/reset-password' + returnQuery}>Preview reset password</Link>}
-      <Link className="account-links account-result-link" to={verified ? next : '/login' + returnQuery}>{verified ? 'Continue to GYMIFY' : 'Back to sign in'}</Link>
+      <Link className="account-links account-result-link" to={verified ? next : '/login' + returnQuery}>{verified ? 'Continue to Spotter' : 'Back to sign in'}</Link>
     </AccountShell>;
   }
 
   return <AccountShell title={title}>
     {!enabled && <p className="account-notice">Account services are temporarily unavailable.</p>}
-    {linkError && <p className="account-error" role="alert">This email link is invalid or has expired. {newPassword
+    {linkError && <p className="account-error" role="alert">{oauthCallback ? 'Social sign-in could not be completed. Check that the provider is enabled, then try again.' : 'This email link is invalid or has expired.'} {newPassword
       ? <Link to={'/forgot-password' + returnQuery}>Request a new reset link.</Link>
       : 'Sign in or create an account to continue.'}</p>}
     {verificationLink && !user && !linkError && <p className="account-notice">Sign in after confirming your email address.</p>}
-    {recovery && <p className="account-notice">Enter the email address for your GYMIFY account.</p>}
+    {recovery && <p className="account-notice">Enter the email address for your Spotter account.</p>}
     {newPassword && !canReset && !linkError && <p className="account-notice">Open the link from your recovery email or <Link to={'/forgot-password' + returnQuery}>request a new one</Link>.</p>}
     <form onSubmit={submit} className="account-form" aria-busy={busy}>
       {signup && <>
@@ -144,12 +155,16 @@ export default function AuthPage({ mode = 'login' }) {
         {busy ? 'Please wait…' : submitLabel}
       </button>
     </form>
+    {(mode === 'login' || signup) && <div className="account-social-options account-social-inline" aria-label="Social sign-in options">
+      <button type="button" disabled={busy || !enabled || demo} onClick={() => signInWithProvider('google')}><img src={googleMark} alt="" />Continue with Google</button>
+      <button type="button" disabled={busy || !enabled || demo} onClick={() => signInWithProvider('apple')}><img src={appleMark} alt="" />Continue with Apple</button>
+    </div>}
     {import.meta.env.DEV && demo && mode === 'login' && <button type="button" className="account-demo-action" onClick={useDemoAccount}>Use demo account</button>}
     <div className="account-links">
       {signup && <p>Already have an account? <Link to={'/login' + returnQuery}>Sign in</Link></p>}
       {mode === 'login' && <><p>New here? <Link to={'/signup' + returnQuery}>Create an account</Link></p><Link to={'/forgot-password' + returnQuery}>Forgot password?</Link></>}
       {(recovery || newPassword) && <Link to={'/login' + returnQuery}>Back to sign in</Link>}
-      {signup && <p>Gym owner? <Link to="/partners#partner-inquiry">Partner with GYMIFY</Link></p>}
+      {signup && <p>Gym owner? <Link to="/partners#partner-inquiry">Partner with Spotter</Link></p>}
     </div>
   </AccountShell>;
 }

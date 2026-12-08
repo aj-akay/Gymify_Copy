@@ -199,7 +199,7 @@ function TrainerProfile({ id, user, subscription }) {
         <button className="button" disabled={busy}>{busy ? 'Sending...' : 'Request 1-hour session'}</button>
       </form>
       {sessionRequests.length > 0 && <div><h3>Your session requests</h3><ul className="availability-list">{sessionRequests.map((request) => <li key={request.id}>{new Date(request.requested_start).toLocaleString()} · {request.status}</li>)}</ul></div>}
-      <p className="trainer-footnote">You arrange and pay the trainer directly. GYMIFY Premium is an app pass that only changes your monthly request limit.</p>
+      <p className="trainer-footnote">You arrange and pay the trainer directly. Spotter Premium is an app pass that only changes your monthly request limit.</p>
     </section>}
       </div>
     </div>
