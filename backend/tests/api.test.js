@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
-import { createApp } from '../src/app.js';
+import vercelApp, { createApp } from '../src/app.js';
 
 const app = createApp({ logger: { error() {} } });
 let server;
+
+test('default export is the Express handler expected by Vercel', () => {
+  assert.equal(typeof vercelApp, 'function');
+});
 
 before(async () => {
   server = app.listen(0, '127.0.0.1');

@@ -1569,3 +1569,5 @@ export function createApp({ logger = console } = {}) {
 
   return app;
 }
+
+export default createApp();
