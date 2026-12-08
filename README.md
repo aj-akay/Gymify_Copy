@@ -65,7 +65,7 @@ Run [`supabase/migrations/20261118000000_paymongo_premium_checkout.sql`](./supab
 
 ## Deploy the app to Vercel
 
-1. Import this repository into Vercel and leave the project root at the repository root. Use `pnpm build` as the build command and `dist` as the output directory.
+1. Import this repository into Vercel and leave the project root at the repository root. Keep the framework preset and build settings managed by [`vercel.json`](./vercel.json): the frontend uses Vite and `dist`, and the Express API is a separate service. Do not set a project-level build command or output directory.
 2. Add these environment variables to Vercel:
 
    **Browser-visible configuration** (the Supabase anon key is public; database RLS is mandatory):
@@ -82,7 +82,7 @@ Run [`supabase/migrations/20261118000000_paymongo_premium_checkout.sql`](./supab
    - `APP_BASE_URL` (the exact public Vercel origin, with no trailing slash)
    - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_NOTIFICATION_EMAIL` (inquiry receipt, review updates, and admin alerts)
 
-   Leave `VITE_API_BASE_URL` unset for Vercel; the frontend calls the same-origin serverless API. Never add server-only keys as `VITE_` variables.
+   Leave `VITE_API_BASE_URL` unset for Vercel; the frontend calls `/api/v1` on the same origin, which Vercel routes to the backend service. Never add server-only keys as `VITE_` variables.
 3. Add your production domain and local callback URLs in Supabase Auth URL Configuration. Register separate PayMongo test and live webhook endpoints when each environment is ready.
 4. Deploy. Verify `/api/v1/health`, gym discovery, signup/email verification, saved gyms, trainer requests, inquiry submission, and PayMongo test checkout/webhook before inviting customers.
 

@@ -1,6 +1,6 @@
 # Spotter API
 
-The Express API serves gym/trainer discovery and authenticated account workflows. It runs locally on Node.js 20.19+ and is also exported as a Vercel serverless function in `api/[...path].js`. Production data/auth are in Supabase Postgres; PayMongo handles Spotter Premium payments. The API does not use SQLite.
+The Express API serves gym/trainer discovery and authenticated account workflows. It runs locally on Node.js 20.19+ and deploys as the `gymify-backend` Vercel service from `backend/src/index.js`. Production data/auth are in Supabase Postgres; PayMongo handles Spotter Premium payments. The API does not use SQLite.
 
 ## Local setup
 
@@ -79,4 +79,4 @@ corepack pnpm backend:test
 corepack pnpm build
 ```
 
-For production, deploy from the repository root to Vercel so the API and frontend share an origin. Apply both Supabase migrations, configure the environment variables above, and register the PayMongo webhook. GitHub Pages requires a separate hosted API and is not recommended for account recovery or billing. See the root [deployment guide](../README.md) for setup, approval operations, and launch checks.
+For production, deploy from the repository root to Vercel so the API and frontend share an origin. The root [`vercel.json`](../vercel.json) routes `/api/*` to the backend service and all other paths to the Vite frontend. Apply the Supabase migrations, configure the environment variables above, and register the PayMongo webhook. GitHub Pages requires a separate hosted API and is not recommended for account recovery or billing. See the root [deployment guide](../README.md) for setup, approval operations, and launch checks.

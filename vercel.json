@@ -1,1 +1,36 @@
-{"rewrites":[{"source":"/((?!api/|assets/).*)","destination":"/index.html"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "gymify-frontend": {
+      "root": ".",
+      "framework": "vite",
+      "installCommand": "corepack pnpm install --frozen-lockfile",
+      "buildCommand": "corepack pnpm build",
+      "outputDirectory": "dist",
+      "rewrites": [
+        {
+          "source": "/((?!api/|assets/).*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "gymify-backend": {
+      "root": "backend",
+      "framework": "express"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "gymify-backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "gymify-frontend"
+      }
+    }
+  ]
+}
