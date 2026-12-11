@@ -422,6 +422,7 @@ async function enrichTrainerRows(rows) {
 function mapDatabaseError(error) {
   const message = error?.message || '';
   if (error?.code === '23505') return new RequestError(409, 'GYM_EXISTS', 'A gym with this listing ID already exists. Choose a different listing ID.');
+  if (message.includes('Gym not found')) return new RequestError(404, 'GYM_NOT_FOUND', 'No gym profile was found with this listing ID.');
   if (message.includes('Monthly trainer request limit reached')) {
     return new RequestError(429, 'REQUEST_LIMIT_REACHED', 'You have reached this month’s trainer request limit. Upgrade to Premium for up to 20 requests per month.');
   }
@@ -768,6 +769,28 @@ export function createApp({ logger = console } = {}) {
   app.use(`${API_PREFIX}/billing`, authenticate);
   app.use(`${API_PREFIX}/admin`, authenticate);
 
+  app.get(`${API_PREFIX}/admin/gyms`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      const client = adminSupabase();
+      const gyms = [];
+      const pageSize = 500;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await client.from('gyms')
+          .select(`${GYM_SELECT},published`)
+          .order('sort_order')
+          .order('id')
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        gyms.push(...(data || []));
+        if ((data || []).length < pageSize) break;
+      }
+      response.json({ data: gyms.map((gym) => ({ ...serializeGym(gym), published: gym.published })) });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not list admin gym profiles');
+    }
+  });
+
   app.post(`${API_PREFIX}/admin/gyms`, async (request, response) => {
     try {
       if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
@@ -796,6 +819,37 @@ export function createApp({ logger = console } = {}) {
       response.status(201).json({ data: { id: data, published: true } });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not create gym listing');
+    }
+  });
+
+  app.put(`${API_PREFIX}/admin/gyms/:id`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      const id = validateString(request.params.id, 'Listing ID', 120);
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+        throw new RequestError(400, 'INVALID_INPUT', 'Listing ID must use lowercase letters, numbers, and hyphens.');
+      }
+      const body = request.body || {};
+      const contactUrl = body.contactUrl ? validateHttpsUrl(body.contactUrl, 'Contact URL') : null;
+      const { data, error } = await request.db.rpc('admin_update_gym', {
+        p_gym_id: id,
+        p_name: validateString(body.name, 'Gym name', 120),
+        p_area: validateString(body.area, 'Area', 120),
+        p_address: validateString(body.address, 'Address', 250),
+        p_monthly: validateGymAmount(body.monthly, 'Monthly rate'),
+        p_day: validateGymAmount(body.day, 'Day pass rate'),
+        p_category: validateString(body.category, 'Category', 80),
+        p_description: validateString(body.description ?? '', 'Description', 4000, { optional: true }),
+        p_hours: validateString(body.hours ?? '', 'Hours', 250, { optional: true }),
+        p_image: validateHttpsUrl(body.image, 'Image URL'),
+        p_contact_url: contactUrl,
+        p_equipment: validateGymList(body.equipment, 'Equipment'),
+        p_amenities: validateGymList(body.amenities, 'Amenities'),
+      });
+      if (error) throw mapDatabaseError(error);
+      response.json({ data: { id: data, updated: true } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not update gym listing');
     }
   });
 

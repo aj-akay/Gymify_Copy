@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, BadgeCheck, Bell, Building2, Check, Clock3, CreditCard, Dumbbell, Inbox, LayoutDashboard, LogOut, Menu, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Bell, Building2, Check, Clock3, CreditCard, Dumbbell, ExternalLink, Inbox, LayoutDashboard, LogOut, Menu, RefreshCw, X } from 'lucide-react';
 import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import AdminReviewQueue from '../components/AdminReviewQueue';
-import GymCreateForm from '../components/GymCreateForm';
+import AdminGymProfiles from '../components/AdminGymProfiles';
 
 const trainerFilters = [
   { value: 'pending', label: 'Needs review' },
@@ -158,8 +158,18 @@ function AdminWorkspace({ initialSection, demo, user }) {
   }
 
   async function signOutAdmin() {
+    if (!window.confirm('Are you sure you want to sign out?')) return;
     try { await logout(); navigate('/welcome', { replace: true }); }
     catch (e) { setError(e.message || 'Could not sign out. Please try again.'); }
+  }
+
+  function goBack() {
+    if (section !== 'overview') {
+      selectSection('overview');
+      return;
+    }
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate('/welcome');
   }
 
   function selectSection(nextSection) {
@@ -250,7 +260,7 @@ function AdminWorkspace({ initialSection, demo, user }) {
         <div className="admin-sidebar-account">
           <span>ADMIN ACCOUNT</span>
           <strong>{user?.name || 'Administrator'}</strong>
-          <button type="button" onClick={signOutAdmin}><LogOut size={16} aria-hidden="true" /><span>Sign out</span></button>
+          <button type="button" onClick={signOutAdmin} aria-label="Sign out" title="Sign out"><LogOut size={17} aria-hidden="true" /></button>
         </div>
       </div>
       <div className="admin-sidebar-label">WORKSPACE</div>
@@ -260,14 +270,22 @@ function AdminWorkspace({ initialSection, demo, user }) {
         <button type="button" className={section === 'inquiries' ? 'active' : ''} aria-current={section === 'inquiries' ? 'page' : undefined} onClick={() => selectSection('inquiries')}><Inbox size={18} aria-hidden="true" />Gym inquiries{pendingInquiries > 0 && <span aria-label={`${pendingInquiries} open inquiries`}>{pendingInquiries}</span>}</button>
         <button type="button" className={section === 'trainers' ? 'active' : ''} aria-current={section === 'trainers' ? 'page' : undefined} onClick={() => selectSection('trainers')}><BadgeCheck size={18} aria-hidden="true" />Coach approvals{pendingTrainers > 0 && <span aria-label={`${pendingTrainers} coach profiles awaiting approval`}>{pendingTrainers}</span>}</button>
         <button type="button" className={section === 'plans' ? 'active' : ''} aria-current={section === 'plans' ? 'page' : undefined} onClick={() => selectSection('plans')}><CreditCard size={18} aria-hidden="true" />Plans & payments{pendingPlans > 0 && <span aria-label={`${pendingPlans} payments awaiting review`}>{pendingPlans}</span>}</button>
+        <Link className="admin-sidebar-public-link" to="/gyms" onClick={() => setMobileNavOpen(false)}><ExternalLink size={17} aria-hidden="true" />View public app</Link>
       </nav>
     </aside>
     <div className="admin-main-column">
       <header className="admin-topbar">
-        <div><span>SPOTTER OPERATIONS</span><h1>{section === 'overview' ? 'Admin dashboard' : section === 'gyms' ? 'Gym profiles' : section === 'inquiries' ? 'Gym inquiries' : section === 'trainers' ? 'Coach approvals' : 'Plans & payments'}</h1>
+        <button type="button" className="admin-back-button" onClick={goBack} aria-label={section === 'overview' ? 'Go back' : 'Back to overview'} title={section === 'overview' ? 'Go back' : 'Back to overview'}>
+          <ArrowLeft size={17} aria-hidden="true" /><span>Back</span>
+        </button>
+        <div className="admin-topbar-title"><span>SPOTTER OPERATIONS</span><h1>{section === 'overview' ? 'Admin dashboard' : section === 'gyms' ? 'Gym profiles' : section === 'inquiries' ? 'Gym inquiries' : section === 'trainers' ? 'Coach approvals' : 'Plans & payments'}</h1>
           {section === 'overview' && <p>Review incoming requests and move each queue forward.</p>}
         </div>
-        <Link to="/gyms">View public app <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        <div className="admin-topbar-actions">
+          <button className="admin-refresh-button" type="button" onClick={refreshNow} disabled={refreshing || loading}>
+            <RefreshCw size={15} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />{refreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
       </header>
       <div className="admin-content admin-reviews">
 
@@ -283,8 +301,6 @@ function AdminWorkspace({ initialSection, demo, user }) {
       pendingInquiries={pendingInquiries}
       pendingPlans={pendingPlans}
       lastChecked={lastChecked}
-      refreshing={refreshing}
-      onRefresh={refreshNow}
     />}
 
     {section === 'overview' && <section className="admin-overview" aria-labelledby="admin-overview-title">
@@ -318,15 +334,13 @@ function AdminWorkspace({ initialSection, demo, user }) {
         pendingInquiries={pendingInquiries}
         pendingPlans={pendingPlans}
         lastChecked={lastChecked}
-        refreshing={refreshing}
-        onRefresh={refreshNow}
       />
       <AdminReviewQueue trainers={trainers} inquiries={inquiries} planRequests={planRequests} loading={loading} onOpenQueue={selectSection} />
     </section>}
 
-    {section === 'gyms' && <GymCreateForm />}
+    {section === 'gyms' && <AdminGymProfiles />}
 
-    {section === 'plans' && <section aria-labelledby="admin-plan-payments-title"><div className="admin-section-heading"><div><h2 id="admin-plan-payments-title">Business plan payments and subscriptions</h2><p>Approving a new verified payment renews or starts the plan for 30 days. Cancellation keeps the current benefits active until the paid-through date. Owners receive email updates.</p></div></div>
+    {section === 'plans' && <section className="admin-ops-section admin-plans-section" aria-labelledby="admin-plan-payments-title"><div className="admin-section-heading"><div><h2 id="admin-plan-payments-title">Business plan payments and subscriptions</h2><p>Approving a new verified payment renews or starts the plan for 30 days. Cancellation keeps the current benefits active until the paid-through date. Owners receive email updates.</p></div></div>
       {loading ? <p role="status">Loading payment requests…</p> : featureError && !planRequests.length ? <div className="admin-review-empty"><h2>Payment tools need setup.</h2><p>Run the business plan migrations in Supabase before reviewing these requests.</p></div> : !planRequests.length ? <div className="admin-review-empty"><h2>No business plan payments yet.</h2><p>Submitted requests will appear here for manual review.</p></div> : <div className="admin-review-list">{planRequests.map((item) => <article className="admin-review-card" key={item.id}>
         <div className="admin-review-heading"><div className="admin-review-avatar"><Building2 size={23} aria-hidden="true" /></div><div><span className={`admin-review-status status-${item.status}`}>{item.status}</span><h3>{item.tier} · ₱{Number(item.amount).toLocaleString()}</h3><p>Submitted {formatDate(item.submitted_at)}</p></div></div>
         <div className="admin-review-details"><div><strong>Business account</strong><span>{item.display_name || item.user_id}</span></div><div><strong>Email</strong>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : <span>Unavailable</span>}</div><div><strong>GCash reference</strong><span>{item.payment_reference}</span></div></div>
@@ -346,9 +360,9 @@ function AdminWorkspace({ initialSection, demo, user }) {
       })}</div>}
     </section>}
 
-    {section === 'trainers' && <section aria-labelledby="admin-trainers-title">
+    {section === 'trainers' && <section className="admin-ops-section" aria-labelledby="admin-trainers-title">
       <div className="admin-section-heading"><div><h2 id="admin-trainers-title">Trainer profiles</h2><p>Approve profiles to make them visible in trainer discovery.</p></div></div>
-      <div className="admin-review-filters" aria-label="Filter trainer profiles">
+      <div className="admin-review-filters admin-coach-filters" aria-label="Filter trainer profiles">
         {trainerFilters.map((item) => <button type="button" key={item.value} className={trainerFilter === item.value ? 'active' : ''} aria-pressed={trainerFilter === item.value} onClick={() => setTrainerFilter(item.value)}>
           {item.label}{item.value === 'pending' && <span className="admin-review-count">{pendingTrainers}</span>}
         </button>)}
@@ -374,9 +388,9 @@ function AdminWorkspace({ initialSection, demo, user }) {
         })}</div>}
     </section>}
 
-    {section === 'inquiries' && <section aria-labelledby="admin-inquiries-title">
+    {section === 'inquiries' && <section className="admin-ops-section" aria-labelledby="admin-inquiries-title">
       <div className="admin-section-heading"><div><h2 id="admin-inquiries-title">Gym partnership inquiries</h2><p>Move each inquiry through review, form sent, details received, profile setup, and published. Send the Google Form yourself before marking it sent. Create the gym profile in the Gyms section before marking it published.</p></div></div>
-      <div className="admin-review-filters" aria-label="Filter gym inquiries">
+      <div className="admin-review-filters admin-inquiry-filters" aria-label="Filter gym inquiries">
         {inquiryFilters.map((item) => <button type="button" key={item.value} className={inquiryFilter === item.value ? 'active' : ''} aria-pressed={inquiryFilter === item.value} onClick={() => setInquiryFilter(item.value)}>
           {item.label}{item.value === 'pending' && <span className="admin-review-count">{newInquiries}</span>}{item.value === 'under_review' && <span className="admin-review-count">{reviewingInquiries}</span>}
         </button>)}
@@ -414,7 +428,7 @@ function AdminWorkspace({ initialSection, demo, user }) {
   </div>;
 }
 
-function AdminAttentionBar({ loading, error, featureError, totalPending, pendingTrainers, pendingInquiries, pendingPlans, lastChecked, refreshing, onRefresh }) {
+function AdminAttentionBar({ loading, error, featureError, totalPending, pendingTrainers, pendingInquiries, pendingPlans, lastChecked }) {
   const title = loading
     ? 'Checking for new requests…'
     : error && !lastChecked
@@ -432,8 +446,5 @@ function AdminAttentionBar({ loading, error, featureError, totalPending, pending
   return <div className={`admin-attention-bar${needsAttention ? ' has-pending' : ' all-clear'}`} role="status" aria-live="polite">
     <span className="admin-attention-icon"><Bell size={18} aria-hidden="true" /></span>
     <div className="admin-attention-copy"><strong>{title}</strong><span>{description}</span></div>
-    <button className="admin-refresh-button" type="button" onClick={onRefresh} disabled={refreshing || loading}>
-      <RefreshCw size={15} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />{refreshing ? 'Checking…' : 'Refresh'}
-    </button>
   </div>;
 }

@@ -44,6 +44,16 @@ test('admin routes reject missing bearer tokens', async () => {
   assert.equal((await response.json()).error.code, 'AUTH_REQUIRED');
 });
 
+test('admin gym listing and editing require an authenticated admin session', async () => {
+  const listing = await fetch(apiUrl('/admin/gyms'));
+  assert.equal(listing.status, 401);
+  assert.equal((await listing.json()).error.code, 'AUTH_REQUIRED');
+
+  const response = await fetch(apiUrl('/admin/gyms/sample-gym'), { method: 'PUT' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, 'AUTH_REQUIRED');
+});
+
 test('partnership inquiries require consent before database access', async () => {
   const response = await fetch(apiUrl('/partnership-inquiries'), {
     method: 'POST',
