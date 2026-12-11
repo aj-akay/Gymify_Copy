@@ -209,7 +209,7 @@ export default function AdminReviewQueue({ trainers, inquiries, planRequests, lo
                 <code>{row.id.slice(0, 8)}</code>
               </td>
               <td className="admin-queue-item-cell"><strong>{row.title}</strong><small>{row.subtitle}</small></td>
-              <td><span className={`admin-queue-type type-${row.queueKey}`}>{row.queue}</span></td>
+              <td className="admin-queue-type-cell"><span className={`admin-queue-type type-${row.queueKey}`}>{row.queue}</span></td>
               <td>{row.submittedBy}</td>
               <td className="admin-queue-date">{formatQueueDate(row.date)}</td>
               <td><span className={`admin-queue-status status-${row.statusKey}`}>{row.status}</span></td>
