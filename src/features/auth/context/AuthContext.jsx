@@ -3,6 +3,7 @@ import { memberApiEnabled, memberRequest, safeReturnPath } from '../../../servic
 import { supabase } from '../../../lib/supabase';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { saveEmailReturn } from '../authLinks';
+import { TERMS_VERSION } from '../../legal/termsVersion';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -39,6 +40,13 @@ function SupabaseAuthProvider({ children }) {
     setUser(null);
     setSubscription({ tier: 'free', status: 'free', current_period_end: null });
     setError('');
+  }, []);
+
+  const recordTermsAcceptance = useCallback(async (termsVersion) => {
+    if (!supabase) throw new Error('Account services are unavailable. Please try again later.');
+    if (termsVersion !== TERMS_VERSION) throw new Error('The Terms and Conditions version is invalid. Refresh the page and try again.');
+    const { error: termsError } = await supabase.rpc('record_terms_acceptance', { p_terms_version: termsVersion });
+    if (termsError) throw termsError;
   }, []);
 
   const refreshAccount = useCallback(async (accessToken, signal) => {
@@ -98,9 +106,17 @@ function SupabaseAuthProvider({ children }) {
     setError('');
   }
 
-  async function loginWithProvider(provider, next) {
+  async function loginWithProvider(provider, next, termsVersion) {
     if (!['google', 'apple'].includes(provider)) throw new Error('Choose Google or Apple to continue.');
     if (!supabase) throw new Error('Account services are unavailable. Please use email sign-in for now.');
+    if (termsVersion) {
+      if (termsVersion !== TERMS_VERSION) throw new Error('The Terms and Conditions version is invalid. Refresh the page and try again.');
+      try {
+        sessionStorage.setItem('gymify:pending-terms-version', termsVersion);
+      } catch {
+        throw new Error('Your Terms acceptance could not be saved in this browser. Use email sign-up or enable browser storage and try again.');
+      }
+    }
     const callback = '/login?oauth=true' + (next ? '&next=' + encodeURIComponent(safeReturnPath(next)) : '');
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider,
@@ -109,16 +125,20 @@ function SupabaseAuthProvider({ children }) {
         ...(provider === 'apple' ? { scopes: 'name email' } : {}),
       },
     });
-    if (oauthError) throw oauthError;
+    if (oauthError) {
+      if (termsVersion) sessionStorage.removeItem('gymify:pending-terms-version');
+      throw oauthError;
+    }
   }
 
-  async function register({ name, email, password, role, next }) {
+  async function register({ name, email, password, role, next, termsVersion }) {
     if (!supabase) throw new Error('Set the Supabase URL and public key to connect account services.');
+    if (termsVersion !== TERMS_VERSION) throw new Error('Accept the current Terms and Conditions before creating your account.');
     const { error: signupError } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { name, role },
+        data: { name, role, terms_version: termsVersion },
         emailRedirectTo: authRedirectUrl('/login'),
       },
     });
@@ -148,7 +168,7 @@ function SupabaseAuthProvider({ children }) {
     setSessionIdentity(null);
   }
 
-  return <AuthContext.Provider value={{ user, subscription, loading, error, login, loginWithProvider, register, recoverPassword, updatePassword, refreshAccount, logout, enabled: memberApiEnabled }}>
+  return <AuthContext.Provider value={{ user, subscription, loading, error, login, loginWithProvider, register, recoverPassword, updatePassword, refreshAccount, recordTermsAcceptance, logout, enabled: memberApiEnabled }}>
     {children}
   </AuthContext.Provider>;
 }

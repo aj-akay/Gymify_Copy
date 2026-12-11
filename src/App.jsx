@@ -28,6 +28,9 @@ import TrainerDetail from './features/trainers/pages/TrainerDetail';
 import TrainerDashboard from './features/trainers/pages/TrainerDashboard';
 import AdminDashboard from './features/admin/pages/AdminDashboard';
 import Plans from './features/membership/pages/Plans';
+import TermsPage from './features/legal/TermsPage';
+import PrivacyPage from './features/legal/PrivacyPage';
+import AccountPage from './features/auth/pages/AccountPage';
 import { ToastProvider, useToast } from './shared/contexts/ToastContext';
 import { useGyms } from './features/gyms/context/GymsContext';
 
@@ -40,11 +43,13 @@ function AppRoutes() {
   const { user, loading, demo } = useAuth();
   const location = useLocation();
   const adminRoute = location.pathname.startsWith('/admin');
+  const legalRoute = ['/terms', '/privacy'].includes(location.pathname.replace(/\/$/, ''));
   const [mobileEntry] = useState(() => location.pathname === '/' && !location.search && !location.hash
     && !initialAuthCallback && window.matchMedia('(max-width: 767px)').matches);
   const accountRoute = accountRoutes.has(location.pathname.replace(/\/$/, ''));
   const startIntro = mobileEntry && location.pathname === '/' && !location.search && !location.hash
     && !loading && !user && !hasCompletedOnboarding(demo);
+  const applicationNavigation = !accountRoute && !startIntro && !adminRoute && !legalRoute;
   const { gyms } = useGyms();
   const notify = useToast();
   const [comparison, setComparison] = useState({ owner: null, gym: [], coach: [] });
@@ -81,45 +86,54 @@ function AppRoutes() {
     changeSelection('gym', id, gyms.find((gym) => gym.id === id)?.name || 'Gym');
   }
 
+  const routes = <Routes>
+    <Route path="/" element={user?.role === 'admin' ? <Navigate to="/admin" replace /> : startIntro ? <Navigate to="/onboarding" replace /> : <Home />} />
+    <Route path="/onboarding" element={<Suspense fallback={<IntroSplash />}><Onboarding /></Suspense>} />
+    <Route path="/welcome" element={<Welcome />} />
+    <Route path="/gyms" element={<GymDataState><Directory /></GymDataState>} />
+    <Route path="/gyms/:id" element={<GymDataState><Detail /></GymDataState>} />
+    <Route path="/compare" element={<MemberGate title="Compare your next chapter."><Compare /></MemberGate>} />
+    <Route path="/saved" element={<MemberGate title="Save your favorite gyms"><Saved /></MemberGate>} />
+    <Route path="/trainers" element={<Trainers />} />
+    <Route path="/trainers/:id" element={<TrainerDetail />} />
+    <Route path="/trainer/dashboard" element={<MemberGate title="Your trainer space."><TrainerDashboard /></MemberGate>} />
+    <Route path="/gym/dashboard" element={<MemberGate title="Your gym business space."><GymPartnerDashboard /></MemberGate>} />
+    <Route path="/admin" element={<MemberGate title="Admin dashboard."><AdminDashboard /></MemberGate>} />
+    <Route path="/admin/trainers" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="trainers" /></MemberGate>} />
+    <Route path="/admin/inquiries" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="inquiries" /></MemberGate>} />
+    <Route path="/admin/gyms" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="gyms" /></MemberGate>} />
+    <Route path="/plans" element={<Plans />} />
+    <Route path="/terms" element={<TermsPage />} />
+    <Route path="/privacy" element={<PrivacyPage />} />
+    <Route path="/login" element={<AuthPage key="login" />} />
+    <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
+    <Route path="/forgot-password" element={<AuthPage key="recovery" mode="recovery" />} />
+    <Route path="/reset-password" element={<AuthPage key="new-password" mode="new-password" />} />
+    <Route path="/account" element={<MemberGate title="Your Spotter account."><AccountPage /></MemberGate>} />
+    <Route path="/partners" element={<Partners />} />
+    <Route path="*" element={<div className="container discovery-page support-page">
+      <section className="profile-panel support-empty support-not-found">
+        <Compass size={32} aria-hidden="true" /><h1>Page not found</h1>
+        <p>This page may have moved. Return to Explore or browse the gym directory.</p>
+        <div className="action-row"><Link className="button" to="/">Back to Explore <ArrowRight size={16} aria-hidden="true" /></Link>
+          <Link className="button button-secondary" to="/gyms">Browse gyms</Link></div>
+      </section>
+    </div>} />
+  </Routes>;
+
   return <CompareContext.Provider value={{
     selected: ownedSelection.gym, selectedCoaches: ownedSelection.coach, toggle, limit, changeSelection,
   }}>
     <ScrollTop />
-    {!accountRoute && !startIntro && !adminRoute && <Navbar />}
-    <main id="main" tabIndex={-1}>
-      <Routes>
-        <Route path="/" element={user?.role === 'admin' ? <Navigate to="/admin" replace /> : startIntro ? <Navigate to="/onboarding" replace /> : <Home />} />
-        <Route path="/onboarding" element={<Suspense fallback={<IntroSplash />}><Onboarding /></Suspense>} />
-        <Route path="/welcome" element={<Welcome />} />
-        <Route path="/gyms" element={<GymDataState><Directory /></GymDataState>} />
-        <Route path="/gyms/:id" element={<GymDataState><Detail /></GymDataState>} />
-        <Route path="/compare" element={<MemberGate title="Compare your next chapter."><Compare /></MemberGate>} />
-        <Route path="/saved" element={<MemberGate title="Save your favorite gyms"><Saved /></MemberGate>} />
-        <Route path="/trainers" element={<Trainers />} />
-        <Route path="/trainers/:id" element={<TrainerDetail />} />
-        <Route path="/trainer/dashboard" element={<MemberGate title="Your trainer space."><TrainerDashboard /></MemberGate>} />
-        <Route path="/gym/dashboard" element={<MemberGate title="Your gym business space."><GymPartnerDashboard /></MemberGate>} />
-        <Route path="/admin" element={<MemberGate title="Admin dashboard."><AdminDashboard /></MemberGate>} />
-        <Route path="/admin/trainers" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="trainers" /></MemberGate>} />
-        <Route path="/admin/inquiries" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="inquiries" /></MemberGate>} />
-        <Route path="/admin/gyms" element={<MemberGate title="Admin dashboard."><AdminDashboard initialSection="gyms" /></MemberGate>} />
-        <Route path="/plans" element={<Plans />} />
-        <Route path="/login" element={<AuthPage key="login" />} />
-        <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
-        <Route path="/forgot-password" element={<AuthPage key="recovery" mode="recovery" />} />
-        <Route path="/reset-password" element={<AuthPage key="new-password" mode="new-password" />} />
-        <Route path="/partners" element={<Partners />} />
-        <Route path="*" element={<div className="container discovery-page support-page">
-          <section className="profile-panel support-empty support-not-found">
-            <Compass size={32} aria-hidden="true" /><h1>Page not found</h1>
-            <p>This page may have moved. Return to Explore or browse the gym directory.</p>
-            <div className="action-row"><Link className="button" to="/">Back to Explore <ArrowRight size={16} aria-hidden="true" /></Link>
-              <Link className="button button-secondary" to="/gyms">Browse gyms</Link></div>
-          </section>
-        </div>} />
-      </Routes>
-    </main>
-    {!accountRoute && !startIntro && !adminRoute && <Footer />}
+    {applicationNavigation
+      ? <Navbar>
+        <main id="main" tabIndex={-1}>{routes}</main>
+        <Footer />
+      </Navbar>
+      : <>
+        <main id="main" tabIndex={-1}>{routes}</main>
+        {!accountRoute && !startIntro && !adminRoute && !legalRoute && <Footer />}
+      </>}
   </CompareContext.Provider>;
 }
 

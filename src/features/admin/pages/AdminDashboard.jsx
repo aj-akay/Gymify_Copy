@@ -286,6 +286,17 @@ function AdminWorkspace({ initialSection, demo, user }) {
             <RefreshCw size={15} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />{refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
+        <div className="admin-mobile-header-controls">
+          <button type="button" onClick={goBack}>
+            <ArrowLeft size={16} aria-hidden="true" />Back
+          </button>
+          <button type="button" onClick={refreshNow} disabled={refreshing || loading} aria-label={refreshing ? 'Refreshing admin data' : 'Refresh admin data'}>
+            <RefreshCw size={16} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />Refresh
+          </button>
+        </div>
+        <div className="admin-topbar-info"><span>SPOTTER OPERATIONS</span><h1>{section === 'overview' ? 'Admin dashboard' : section === 'gyms' ? 'Gym profiles' : section === 'inquiries' ? 'Gym inquiries' : section === 'trainers' ? 'Coach approvals' : 'Plans & payments'}</h1>
+          {section === 'overview' && <p>Review incoming requests and move each queue forward.</p>}
+        </div>
       </header>
       <div className="admin-content admin-reviews">
 

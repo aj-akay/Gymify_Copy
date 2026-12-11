@@ -1,56 +1,60 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { CompareContext } from '../../features/gyms/context/CompareContext';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, Bookmark, ChevronLeft, ChevronRight, Dumbbell, Heart, House, Menu, CircleUserRound, X } from 'lucide-react';
 import { useAuth } from '../../features/auth/context/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { resetDemoOnboarding } from '../../features/auth/onboarding';
 import Brand from './Brand';
-import accountIcon from '../assets/account.png';
-import notificationIcon from '../assets/notification.png';
-import exploreIcon from '../assets/explore.svg';
-import coachIcon from '../assets/coach.svg';
-import gymIcon from '../assets/gym.svg';
-import compareIcon from '../assets/compare.svg';
 
 const destinations = [
-  ['/', 'Explore', exploreIcon],
-  ['/trainers', 'Coach', coachIcon],
-  ['/gyms', 'Gym', gymIcon],
-  ['/compare', 'Compare', compareIcon],
+  { path: '/', label: 'Home', Icon: House },
+  { path: '/saved', label: 'Saved Gyms', Icon: Bookmark },
+  { path: '/trainers?tab=favorites', label: 'Coach Favorites', Icon: Heart },
+  { path: '/plans', label: 'My Plans', Icon: Dumbbell },
 ];
+const roleDestinations = {
+  trainer: [{ path: '/trainer/dashboard', label: 'Trainer Dashboard', Icon: Dumbbell }],
+  gym_partner: [{ path: '/gym/dashboard', label: 'Gym Management', Icon: House }],
+};
 const roleLabels = { gym_goer: 'Gym-goer', trainer: 'Trainer', gym_partner: 'Gym partner', admin: 'Administrator' };
 
-export default function Navbar() {
+export default function Navbar({ children }) {
   const [panel, setPanel] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const header = useRef(null);
-  const { selected, selectedCoaches } = useContext(CompareContext);
-  const comparisonCount = selected.length + selectedCoaches.length;
-  const { user, loading, logout, demo, login, demoRoles, selectDemoRole } = useAuth();
+  const mobileToggle = useRef(null);
+  const { user, loading, login, logout, demo } = useAuth();
   const notify = useToast();
   const location = useLocation();
   const navigate = useNavigate();
-  const navigation = <nav className="app-dock" aria-label="Main navigation">
-    <div className="app-dock-inner">
-      {destinations.map(([path, label, asset]) => <NavLink key={path} to={path} end={path === '/'}>
-        <img className="app-dock-icon" src={asset} alt="" />
-        <span>{label}</span>
-        {path === '/compare' && comparisonCount > 0 && <span className="dock-count"
-          aria-label={comparisonCount + ' comparison selections'}>{comparisonCount}</span>}
-      </NavLink>)}
-    </div>
-  </nav>;
 
-  useEffect(() => setPanel(null), [location]);
   useEffect(() => {
-    if (!panel) return;
+    setPanel(null);
+    setMobileOpen(false);
+  }, [location]);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    document.body.classList.add('app-nav-locked');
+    return () => document.body.classList.remove('app-nav-locked');
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!panel && !mobileOpen) return undefined;
     function onPointer(event) {
-      if (!header.current?.contains(event.target)) setPanel(null);
+      if (panel && !header.current?.contains(event.target)) setPanel(null);
     }
     function onKey(event) {
       if (event.key !== 'Escape') return;
-      header.current?.querySelector('[aria-expanded="true"]')?.focus();
-      setPanel(null);
+      if (mobileOpen) {
+        setMobileOpen(false);
+        mobileToggle.current?.focus();
+      }
+      if (panel) {
+        header.current?.querySelector('[aria-expanded="true"]')?.focus();
+        setPanel(null);
+      }
     }
     document.addEventListener('pointerdown', onPointer);
     document.addEventListener('keydown', onKey);
@@ -58,7 +62,7 @@ export default function Navbar() {
       document.removeEventListener('pointerdown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
-  }, [panel]);
+  }, [panel, mobileOpen]);
 
   async function signOut() {
     setBusy(true);
@@ -74,7 +78,28 @@ export default function Navbar() {
     }
   }
 
-  return <>
+  function renderDestination({ path, label, Icon }) {
+    const [pathname, query = ''] = path.split('?');
+    const requiredParams = new URLSearchParams(query);
+    const active = location.pathname === pathname
+      && [...requiredParams].every(([key, value]) => new URLSearchParams(location.search).get(key) === value);
+    return <Link
+      key={path}
+      to={path}
+      title={collapsed ? label : undefined}
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      onClick={() => setMobileOpen(false)}
+      className={`app-sidebar-link${active ? ' active' : ''}`}
+    >
+      <Icon size={19} aria-hidden="true" />
+      <span>{label}</span>
+    </Link>;
+  }
+
+  const roleLinks = roleDestinations[user?.role] || [];
+
+  return <div className={`app-shell${collapsed ? ' is-collapsed' : ''}${mobileOpen ? ' is-mobile-nav-open' : ''}`}>
     <a href="#main" className="skip" onClick={(event) => {
       event.preventDefault();
       const main = document.getElementById('main');
@@ -82,43 +107,61 @@ export default function Navbar() {
       main?.scrollIntoView();
     }}>Skip to content</a>
     <header className="app-header" ref={header}>
-      <div className="container app-header-inner">
+      <div className="app-header-inner">
+        <button
+          ref={mobileToggle}
+          type="button"
+          className="app-mobile-nav-toggle"
+          aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}
+          aria-expanded={mobileOpen}
+          aria-controls="app-sidebar"
+          onClick={() => {
+            setMobileOpen((open) => !open);
+            setPanel(null);
+          }}
+        >
+          {mobileOpen ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+        </button>
         <Brand />
-        {navigation}
         <div className="app-header-actions">
           <button type="button" aria-label="Notifications" aria-expanded={panel === 'notifications'}
-            onClick={() => setPanel(panel === 'notifications' ? null : 'notifications')}>
-            <img src={notificationIcon} alt="" />
+            onClick={() => {
+              setMobileOpen(false);
+              setPanel(panel === 'notifications' ? null : 'notifications');
+            }}>
+            <Bell size={20} aria-hidden="true" />
           </button>
-          <button type="button" aria-label="Account" aria-expanded={panel === 'account'} aria-controls={panel === 'account' ? 'app-account-menu' : undefined}
-            onClick={() => setPanel(panel === 'account' ? null : 'account')}>
-            <img src={accountIcon} alt="" />
+          <button type="button" aria-label="Account" aria-expanded={panel === 'account'}
+            aria-controls={panel === 'account' ? 'app-account-menu' : undefined}
+            onClick={() => {
+              setMobileOpen(false);
+              setPanel(panel === 'account' ? null : 'account');
+            }}>
+            <CircleUserRound size={21} aria-hidden="true" />
           </button>
         </div>
         {panel === 'notifications' && <div className="app-menu"><p>Notifications are unavailable.</p></div>}
         {panel === 'account' && <nav className="app-menu" id="app-account-menu" aria-label="Account navigation">
-          {user && <div className="account-menu-identity"><strong>{user.name || 'Your account'}</strong><small>{roleLabels[user.role]}</small></div>}
-          <Link to="/saved">Saved gyms</Link>
-          <Link to="/trainers?tab=favorites">Coach favorites</Link>
-          <Link to="/plans">Plans</Link>
-          {user?.role === 'trainer' && <Link to="/trainer/dashboard">Trainer dashboard</Link>}
-          {user?.role === 'gym_partner' && <Link to="/gym/dashboard">Gym owner dashboard</Link>}
-          {user?.role === 'admin' && <Link to="/admin">Admin dashboard</Link>}
-          <Link to="/partners">{user?.role === 'gym_partner' ? 'Gym partnership information' : 'For gym owners'}</Link>
-          {import.meta.env.DEV && demo && <>
-            <label className="account-demo-role">Preview role<select value={user?.role || ''} onChange={(event) => selectDemoRole(event.target.value)}>
-              <option value="" disabled>Choose a role</option>
-              {demoRoles.map(([role, label]) => <option value={role} key={role}>{label}</option>)}
-            </select></label>
-            <Link to="/welcome">Preview account screens</Link>
-            <button type="button" onClick={() => {
-              resetDemoOnboarding();
-              navigate('/onboarding');
-            }}>Reset demo onboarding</button>
+          {user ? <>
+            <div className="account-menu-identity">
+              <strong>{user.name || 'Your account'}</strong>
+              <small>{roleLabels[user.role] || 'Spotter member'}</small>
+            </div>
+            <Link to="/account">View Profile</Link>
+            <Link to="/account?tab=settings">Account Settings</Link>
+            <div className="app-menu-divider" />
+            <Link to="/terms">Terms and Conditions</Link>
+            <Link to="/privacy">Privacy Policy</Link>
+            <button type="button" disabled={busy} onClick={signOut}>{busy ? 'Signing out…' : 'Sign Out'}</button>
+          </> : <>
+            {loading ? <p role="status">Checking session…</p> : <>
+              <Link to="/login">Sign In</Link>
+              <Link to="/signup">Create an Account</Link>
+            </>}
+            <div className="app-menu-divider" />
+            <Link to="/terms">Terms and Conditions</Link>
+            <Link to="/privacy">Privacy Policy</Link>
           </>}
-          {loading ? <p role="status">Checking session…</p> : user
-            ? <button type="button" disabled={busy} onClick={signOut}>{busy ? 'Signing out…' : 'Sign out'}</button>
-            : <><Link to="/login">Sign in</Link><Link to="/signup">Create an account</Link><Link to="/welcome">Account options</Link></>}
         </nav>}
       </div>
       {import.meta.env.DEV && demo && <div className="demo-mode-banner">
@@ -128,5 +171,31 @@ export default function Navbar() {
         </div>
       </div>}
     </header>
-  </>;
+    <aside className="app-sidebar" id="app-sidebar" aria-label="Primary navigation">
+      <nav className="app-sidebar-nav" aria-label="Main navigation">
+        <div className="app-sidebar-group">
+          <span className="app-sidebar-group-label">Main</span>
+          {destinations.map(renderDestination)}
+        </div>
+        {roleLinks.length > 0 && <div className="app-sidebar-group">
+          <span className="app-sidebar-group-label">Workspace</span>
+          {roleLinks.map(renderDestination)}
+        </div>}
+      </nav>
+      <button
+        type="button"
+        className="app-sidebar-collapse"
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        onClick={() => setCollapsed((value) => !value)}
+      >
+        {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
+        <span>{collapsed ? 'Expand sidebar' : 'Collapse sidebar'}</span>
+      </button>
+    </aside>
+    {mobileOpen && <button className="app-nav-overlay" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
+    <div className="app-content">
+      {children}
+    </div>
+  </div>;
 }

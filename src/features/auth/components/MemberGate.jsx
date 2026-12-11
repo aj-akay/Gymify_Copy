@@ -8,6 +8,7 @@ export default function MemberGate({ children, title = 'Your next move, saved.' 
   const next = encodeURIComponent(pathname + search);
   const description = pathname.startsWith('/admin') ? 'Sign in with an administrator account to access the review queue.'
     : pathname === '/trainer/dashboard' ? 'Sign in with your trainer account to manage your profile and incoming requests.'
+    : pathname === '/account' ? 'Sign in to view and manage your Spotter account.'
     : pathname === '/saved' ? 'Sign in to keep and revisit your gym shortlist.'
     : 'Sign in to compare gyms and coaches.';
   if (loading) return <div className="container page empty" role="status">Checking your session...</div>;

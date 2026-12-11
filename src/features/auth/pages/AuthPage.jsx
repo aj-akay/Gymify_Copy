@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, MailCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +7,7 @@ import { safeReturnPath } from '../../../services/memberApi';
 import googleMark from '../assets/google.png';
 import appleMark from '../assets/apple.png';
 import { initialLogin, initialVerification, initialRecovery, initialEmailLinkError, readEmailReturn } from '../authLinks';
+import { TERMS_VERSION } from '../../legal/termsVersion';
 
 const labels = {
   login: ['Sign in', 'Sign in'],
@@ -21,11 +22,19 @@ function invalidEmailLink(params, hash) {
 }
 
 export default function AuthPage({ mode = 'login' }) {
-  const { user, loading, enabled, login, loginWithProvider, register, recoverPassword, updatePassword, logout, demo: demoAccount } = useAuth();
+  const { user, loading, enabled, login, loginWithProvider, register, recoverPassword, updatePassword, recordTermsAcceptance, logout, demo: demoAccount } = useAuth();
   const demo = import.meta.env.DEV && demoAccount;
   const [params] = useSearchParams();
   const { hash } = useLocation();
   const oauthCallback = params.get('oauth') === 'true';
+  const [providerTermsPending, setProviderTermsPending] = useState(() => {
+    if (params.get('oauth') !== 'true') return false;
+    try { return sessionStorage.getItem('gymify:pending-terms-version') === TERMS_VERSION; }
+    catch { return false; }
+  });
+  const [providerTermsSaving, setProviderTermsSaving] = useState(false);
+  const [providerTermsError, setProviderTermsError] = useState('');
+  const [providerTermsRetry, setProviderTermsRetry] = useState(0);
   const verificationLink = mode === 'login' && initialVerification && !oauthCallback;
   const recoveryLink = mode === 'new-password' && initialRecovery;
   const requestedNext = params.get('next') ?? (verificationLink ? readEmailReturn('verification') : recoveryLink ? readEmailReturn('recovery') : null);
@@ -35,7 +44,9 @@ export default function AuthPage({ mode = 'login' }) {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [loginFinished, setLoginFinished] = useState(false);
+  const termsCheckbox = useRef(null);
   const signup = mode === 'signup';
   const recovery = mode === 'recovery';
   const newPassword = mode === 'new-password';
@@ -44,7 +55,30 @@ export default function AuthPage({ mode = 'login' }) {
   const canReset = !linkError && Boolean(user || demo);
   const [title, submitLabel] = labels[mode];
 
+  useEffect(() => {
+    if (!oauthCallback || !providerTermsPending || !user) return undefined;
+    let active = true;
+    setProviderTermsSaving(true);
+    setProviderTermsError('');
+    recordTermsAcceptance(TERMS_VERSION).then(() => {
+      sessionStorage.removeItem('gymify:pending-terms-version');
+      if (active) setProviderTermsPending(false);
+    }).catch((requestError) => {
+      if (active) setProviderTermsError(requestError.message || 'Could not record your Terms acceptance. Please try again.');
+    }).finally(() => {
+      if (active) setProviderTermsSaving(false);
+    });
+    return () => { active = false; };
+  }, [oauthCallback, providerTermsPending, providerTermsRetry, recordTermsAcceptance, user?.id]);
+
   if (loading) return <AccountShell title={title}><p role="status">Checking your session…</p></AccountShell>;
+  if (oauthCallback && providerTermsPending && user) return <AccountShell title="Finishing sign in">
+    {providerTermsSaving && <p role="status">Recording your Terms and Conditions acceptance…</p>}
+    {providerTermsError && <div className="account-error" role="alert">
+      <p>{providerTermsError}</p>
+      <button type="button" onClick={() => setProviderTermsRetry((attempt) => attempt + 1)}>Try again</button>
+    </div>}
+  </AccountShell>;
   if (user && !result && (loginFinished || (!demo && !verificationLink && !linkError && (mode === 'login' || signup)))) {
     return <Navigate to={next} replace />;
   }
@@ -56,8 +90,13 @@ export default function AuthPage({ mode = 'login' }) {
 
   async function signInWithProvider(provider) {
     if (!enabled || busy) return;
+    if (signup && !termsAccepted) {
+      setError('Please accept the Terms and Conditions before creating your account.');
+      termsCheckbox.current?.focus();
+      return;
+    }
     setError(''); setBusy(true);
-    try { await loginWithProvider(provider, requestedNext || undefined); }
+    try { await loginWithProvider(provider, requestedNext || undefined, signup ? TERMS_VERSION : undefined); }
     catch (requestError) { setError(requestError.message || `Could not sign in with ${provider}.`); setBusy(false); }
   }
 
@@ -83,7 +122,7 @@ export default function AuthPage({ mode = 'login' }) {
         setResult('updated');
         await logout();
       } else if (signup) {
-        await register({ name: values.name.trim(), email, password: values.password, role: values.role, next });
+        await register({ name: values.name.trim(), email, password: values.password, role: values.role, next, termsVersion: TERMS_VERSION });
         setResult('verification');
       } else {
         await login(email, values.password);
@@ -150,6 +189,22 @@ export default function AuthPage({ mode = 'login' }) {
         </span>
         {(signup || newPassword) && <small>Use at least 8 characters.</small>}
       </label>}
+      {signup && <>
+        <div className="account-consent">
+          <input ref={termsCheckbox} id="terms-acceptance" name="termsAccepted" type="checkbox" required
+            checked={termsAccepted} aria-labelledby="terms-acceptance-copy"
+            onInvalid={() => setError('Please accept the Terms and Conditions before creating your account.')}
+            onChange={(event) => {
+              setTermsAccepted(event.target.checked);
+              if (event.target.checked && error.startsWith('Please accept the Terms')) setError('');
+            }} />
+          <div id="terms-acceptance-copy">
+            <label htmlFor="terms-acceptance">I have read and agree to the</label>{' '}
+            <Link to="/terms?from=signup" target="_blank" rel="noreferrer">Terms and Conditions</Link>.
+          </div>
+        </div>
+        <p className="account-privacy-link">Read the <Link to="/privacy?from=signup" target="_blank" rel="noreferrer">Privacy Policy</Link>. It is provided separately and does not require a separate checkbox.</p>
+      </>}
       {error && <p className="account-error" role="alert">{error}</p>}
       <button className="account-primary button" disabled={busy || !enabled || (newPassword && !canReset)} type="submit">
         {busy ? 'Please wait…' : submitLabel}

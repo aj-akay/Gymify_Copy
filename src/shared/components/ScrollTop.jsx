@@ -17,6 +17,8 @@ const pageNames = {
   '/onboarding': 'Welcome',
   '/forgot-password': 'Forgot password',
   '/reset-password': 'Reset password',
+  '/terms': 'Terms and Conditions',
+  '/privacy': 'Privacy Policy',
 };
 
 export default function ScrollTop() {
