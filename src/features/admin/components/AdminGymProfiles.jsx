@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Building2, Edit3, Search } from 'lucide-react';
+import { ArrowUpRight, Building2, Edit3, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { memberRequest } from '../../../services/memberApi';
 import AdminGymApplications from './AdminGymApplications';
@@ -18,6 +18,7 @@ export default function AdminGymProfiles() {
   const [query, setQuery] = useState('');
   const [editingGym, setEditingGym] = useState(null);
   const [selectedApplication, setSelectedApplication] = useState(null);
+  const [createApplicationId, setCreateApplicationId] = useState('');
   const loadGyms = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -52,6 +53,14 @@ export default function AdminGymProfiles() {
       .toLocaleLowerCase()
       .includes(search));
   }, [gyms, query]);
+  const eligibleApplications = useMemo(() => applications.filter((application) => (
+    application.application_status === 'approved'
+    && subscriptionIsActive(application.subscription)
+    && !application.gym_id
+  )), [applications]);
+  const createApplication = eligibleApplications.find((application) => application.id === createApplicationId)
+    || eligibleApplications[0]
+    || null;
 
   return <section className="admin-gym-workspace" aria-labelledby="admin-gym-profiles-title">
     <AdminGymApplications
@@ -64,6 +73,48 @@ export default function AdminGymProfiles() {
         setEditingGym(null);
       }}
     />
+
+    <section className="admin-gym-create-entry" aria-labelledby="admin-gym-create-entry-title">
+      <div>
+        <h2 id="admin-gym-create-entry-title">Create gym profile</h2>
+        <p>Build a public listing from an approved application with verified, active Better or Best payment.</p>
+      </div>
+      <div className="admin-gym-create-entry-actions">
+        {eligibleApplications.length > 1 && <label>
+          Paid application
+          <select value={createApplication?.id || ''} onChange={(event) => setCreateApplicationId(event.target.value)}>
+            {eligibleApplications.map((application) => <option key={application.id} value={application.id}>
+              {application.gym_name}
+            </option>)}
+          </select>
+        </label>}
+        {eligibleApplications.length === 1 && <p className="admin-gym-create-ready">
+          Ready: <strong>{createApplication.gym_name}</strong>
+        </p>}
+        <button
+          type="button"
+          className="admin-gym-create-toggle"
+          disabled={!createApplication}
+          onClick={() => {
+            setSelectedApplication(createApplication);
+            setEditingGym(null);
+          }}
+        >
+          <Plus size={17} aria-hidden="true" />Create gym profile
+        </button>
+      </div>
+      {!createApplication && <p className="admin-gym-create-entry-empty">
+        {applicationError
+          ? 'Applications could not be loaded, so profile eligibility cannot be checked. Resolve the application error above and refresh.'
+          : 'No eligible application yet. Record an application above, then verify its payment to enable profile creation.'}
+      </p>}
+      {selectedApplication && <div className="admin-gym-edit-panel admin-gym-create-entry-form"><GymCreateForm
+        key={selectedApplication.id}
+        application={selectedApplication}
+        onCreated={() => { setSelectedApplication(null); void loadGyms(); }}
+        onCancel={() => setSelectedApplication(null)}
+      /></div>}
+    </section>
 
     <header className="admin-gym-list-heading">
       <div>
@@ -80,12 +131,6 @@ export default function AdminGymProfiles() {
       </label>
     </div>
 
-    {selectedApplication && <div className="admin-gym-edit-panel"><GymCreateForm
-      key={selectedApplication.id}
-      application={selectedApplication}
-      onCreated={() => { setSelectedApplication(null); void loadGyms(); }}
-      onCancel={() => setSelectedApplication(null)}
-    /></div>}
     {editingGym && <div className="admin-gym-edit-panel"><GymCreateForm
       key={editingGym.id}
       gym={editingGym}
