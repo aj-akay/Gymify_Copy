@@ -44,7 +44,7 @@ Base path: `/api/v1`. Success responses are `{ "data": ... }`; errors are non-2x
 
 - `GET /health`
 - `GET /gyms`, `GET /gyms/options`, `GET /gyms/:id`
-- `GET /trainers`, `GET /trainers/:id` (approved and active profiles only)
+- `GET /trainers`, `GET /trainers/:id` (approved, active profiles with an active Better/Best plan only)
 - `POST /partnership-inquiries` (validated, consent required, spam honeypot and database rate cap)
 
 ### Authenticated
@@ -55,22 +55,25 @@ Base path: `/api/v1`. Success responses are `{ "data": ... }`; errors are non-2x
 - `GET /trainers/:id/private` (trainer or gym-goer with accepted connection)
 - `POST /trainers/:id/requests` (gym-goer role; transactional monthly quota and availability checks)
 - `GET /me/trainer-requests`, `PATCH /me/trainer-requests/:id`
-- `GET /me/partner-gyms`, `PATCH /me/partner-gyms/:id` (approved gym partner)
 - `POST /billing/checkout` (gym-goer role; one-time 30-day Premium purchase)
 - `GET /admin/trainers`, `PATCH /admin/trainers/:id` (admin role; review trainer profiles)
-- `GET /admin/partnership-inquiries`, `PATCH /admin/partnership-inquiries/:id`, `POST /admin/partners` (admin role)
+- `GET /admin/partnership-inquiries`, `PATCH /admin/partnership-inquiries/:id` (admin role; free gym inquiries)
+- `GET /admin/gym-applications`, `POST /admin/gym-applications`, `POST /admin/gym-applications/:id/plan-requests`, `PATCH /admin/gym-plan-requests/:id` (admin-managed external applications and payment verification)
+- `POST /admin/gyms` (admin role; requires an approved application with an active verified Better/Best payment)
 
 `POST /billing/webhook` accepts signed PayMongo `checkout_session.payment.paid` events. The Vercel function disables automatic body parsing so the signature is verified against the original body. Webhook events are deduplicated; a confirmed payment grants 30 days, and early renewals extend from the current expiry.
 
+Gym owners do not have Spotter accounts. Admins manually record completed external Google Form submissions and payment references; no form response integration is implemented. Good is free for coach profile drafts and free gym browsing/inquiries, but does not publish business profiles. Real gym listings are visible only while an approved Better/Best payment is active. Seeded `sample` gyms remain visible for demo purposes.
+
 ## Data/security model
 
-The initial Supabase migration is [`../supabase/migrations/20261106000000_initial_schema.sql`](../supabase/migrations/20261106000000_initial_schema.sql). The PayMongo Premium migration is [`../supabase/migrations/20261118000000_paymongo_premium_checkout.sql`](../supabase/migrations/20261118000000_paymongo_premium_checkout.sql). The gym inquiry review migration is [`../supabase/migrations/20261119000000_gym_inquiry_review_status.sql`](../supabase/migrations/20261119000000_gym_inquiry_review_status.sql); apply it after the initial schema to enable the `under_review` status.
+The initial Supabase migration is [`../supabase/migrations/20261106000000_initial_schema.sql`](../supabase/migrations/20261106000000_initial_schema.sql). Apply all migrations in timestamp order, including [`../supabase/migrations/20261213000000_paid_business_listings.sql`](../supabase/migrations/20261213000000_paid_business_listings.sql), which adds manual gym applications and enforces paid public listings. The PayMongo Premium migration is [`../supabase/migrations/20261118000000_paymongo_premium_checkout.sql`](../supabase/migrations/20261118000000_paymongo_premium_checkout.sql).
 
 Gym inquiry emails use Resend's HTTP API. Configure the three email environment variables above; Resend requires `RESEND_FROM_EMAIL` to use a verified sending domain. The admin recipient can be a Gmail inbox. Each inquiry is stored before attempting email delivery, so a mail provider outage does not lose the inquiry. API responses report whether each email was sent, and the inquiry form/admin dashboard show a message when delivery is unavailable.
 
 RLS is enabled on public-schema tables; application calls use the user's Supabase access token and rely on database policies. The service-role client is used for PayMongo checkout/webhook processing and admin-only trainer review actions after the caller's role is checked. Trainer request quota is serialized per requester and capped at 5/month for Free or 20/month for current Premium access. Session requests require an accepted connection and listed availability; a trainer cannot accept overlapping session times. Private contact and availability are visible only to the trainer and accepted connections.
 
-The initial gym seed data is fictional and marked `sample=true`; verify and replace it before launch. New trainers are not discoverable until reviewed and approved. Partner inquiry does not itself grant partner access. Gym-partner accounts must be invited/approved, and assignments can only target an existing gym.
+The initial gym seed data is fictional and marked `sample=true`; it remains visible for preview and must not be presented as real businesses. Real gym listings require a manually recorded, approved application and an active verified Better/Best plan. Trainer profiles require an active verified Better/Best plan and administrator approval before discovery. Free gym inquiries do not create accounts or listings.
 
 ## Tests and deployment
 

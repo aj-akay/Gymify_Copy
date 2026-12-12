@@ -6,7 +6,6 @@ const pageNames = {
   '/gyms': 'Find a gym',
   '/trainers': 'Find a coach',
   '/trainer/dashboard': 'Trainer dashboard',
-  '/gym/dashboard': 'Gym owner dashboard',
   '/saved': 'Saved gyms',
   '/compare': 'Compare gyms and coaches',
   '/plans': 'Plans',

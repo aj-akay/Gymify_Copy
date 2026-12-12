@@ -34,9 +34,14 @@ function valuesForGym(gym) {
   };
 }
 
-export default function GymCreateForm({ gym, onCreated, onUpdated, onCancel }) {
+export default function GymCreateForm({ gym, application, onCreated, onUpdated, onCancel }) {
   const isEditing = Boolean(gym);
-  const [values, setValues] = useState(() => gym ? valuesForGym(gym) : initialValues);
+  const [values, setValues] = useState(() => gym ? valuesForGym(gym) : application ? {
+    ...initialValues,
+    id: slugify(application.gym_name),
+    name: application.gym_name || '',
+    area: application.location || '',
+  } : initialValues);
   const [slugEdited, setSlugEdited] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -82,6 +87,7 @@ export default function GymCreateForm({ gym, onCreated, onUpdated, onCancel }) {
     setBusy(true); setError(''); setSavedId('');
     let uploadedPath = '';
     try {
+      if (!isEditing && !application?.id) throw new Error('Choose a verified gym application before creating a real listing.');
       if (!isEditing && !imageFile) throw new Error('Choose a gym photo before publishing the profile.');
       if (!supabase) throw new Error('Photo uploads are temporarily unavailable.');
       let image = gym?.image || '';
@@ -98,6 +104,7 @@ export default function GymCreateForm({ gym, onCreated, onUpdated, onCancel }) {
       const result = await memberRequest(isEditing ? `/admin/gyms/${encodeURIComponent(gym.id)}` : '/admin/gyms', { method: isEditing ? 'PUT' : 'POST', body: {
         ...values,
         image,
+        ...(application?.id ? { applicationId: application.id } : {}),
         monthly: Number(values.monthly),
         day: Number(values.day),
         equipment: splitList(values.equipment),
@@ -123,8 +130,8 @@ export default function GymCreateForm({ gym, onCreated, onUpdated, onCancel }) {
   }
 
   return <section className="admin-gym-create" aria-labelledby="admin-gym-create-title">
-    <div className="admin-section-heading"><div><h2 id="admin-gym-create-title">{isEditing ? `Edit ${gym.name}` : 'Create an approved gym profile'}</h2>
-      <p>{isEditing ? 'Update listing details. Leave the photo unchanged unless you select a replacement.' : 'Enter the details from your Google Form. Creating the profile publishes it in gym discovery.'}</p></div></div>
+    <div className="admin-section-heading"><div><h2 id="admin-gym-create-title">{isEditing ? `Edit ${gym.name}` : `Build a paid profile for ${application?.gym_name || 'gym application'}`}</h2>
+      <p>{isEditing ? 'Update listing details. Leave the photo unchanged unless you select a replacement.' : 'Complete the listing details from the external Google Form. The server verifies the active Better or Best payment before publishing.'}</p></div></div>
     {savedId && <div className="form-success admin-gym-created" role="status"><Check size={18} aria-hidden="true" />
       <span>{isEditing ? 'Gym profile updated.' : 'Gym profile created and published.'}</span><Link to={`/gyms/${savedId}`}>View listing</Link></div>}
     {error && <p className="form-error" role="alert">{error}</p>}
@@ -158,7 +165,7 @@ export default function GymCreateForm({ gym, onCreated, onUpdated, onCancel }) {
       <label>Amenities <span className="optional">(comma-separated)</span><input placeholder="Showers, lockers, parking" value={values.amenities} onChange={(event) => update('amenities', event.target.value)} /></label>
       <div className="admin-gym-form-actions">
         <button className="button admin-gym-submit" type="submit" disabled={busy}>{isEditing ? <Save size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}{busy ? isEditing ? 'Saving changes…' : 'Creating profile…' : isEditing ? 'Save changes' : 'Create and publish gym profile'}</button>
-        {isEditing && <button className="button button-secondary" type="button" onClick={onCancel} disabled={busy}><X size={16} aria-hidden="true" />Cancel</button>}
+        {(isEditing || application) && <button className="button button-secondary" type="button" onClick={onCancel} disabled={busy}><X size={16} aria-hidden="true" />Cancel</button>}
       </div>
     </form>
   </section>;

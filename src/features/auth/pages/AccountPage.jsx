@@ -5,7 +5,6 @@ import { resetDemoOnboarding } from '../onboarding';
 const roleLabels = {
   gym_goer: 'Gym-goer',
   trainer: 'Trainer',
-  gym_partner: 'Gym partner',
   admin: 'Administrator',
 };
 
@@ -67,7 +66,6 @@ export default function AccountPage() {
         <div><dt>Account type</dt><dd>{roleLabels[user?.role] || 'Spotter member'}</dd></div>
       </dl>
       {user?.role === 'trainer' && <Link className="button button-secondary" to="/trainer/dashboard">Manage trainer profile</Link>}
-      {user?.role === 'gym_partner' && <Link className="button button-secondary" to="/gym/dashboard">Manage gym profiles</Link>}
       <p className="support-footnote">To update your password or review account terms, open Account Settings.</p>
     </section>}
   </div>;

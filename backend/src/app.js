@@ -352,30 +352,29 @@ async function enrichGymRows(rows) {
   if (!rows.length) return rows;
   const client = adminSupabase();
   const gymIds = rows.map((row) => row.id);
-  const [partnerResult, promotionResult] = await Promise.all([
-    client.from('gym_partners').select('gym_id,user_id').not('approved_at', 'is', null).in('gym_id', gymIds),
-    client.from('business_promotions').select('id,user_id,entity_id,title,description,promo_code,starts_at,ends_at')
+  const [promotionResult, applicationResult] = await Promise.all([
+    client.from('business_promotions').select('id,entity_id,title,description,promo_code,starts_at,ends_at')
       .eq('entity_type', 'gym').in('entity_id', gymIds).lte('starts_at', new Date().toISOString()).gt('ends_at', new Date().toISOString()),
+    client.from('gym_applications').select('id,gym_id').in('gym_id', gymIds),
   ]);
-  if (partnerResult.error) throw partnerResult.error;
   if (promotionResult.error) throw promotionResult.error;
-  const ownerIds = [...new Set((partnerResult.data || []).map((row) => row.user_id))];
-  const planResult = ownerIds.length
-    ? await client.from('business_subscriptions').select('user_id,tier,current_period_end,status')
-      .in('user_id', ownerIds).eq('status', 'active').gt('current_period_end', new Date().toISOString())
+  if (applicationResult.error) throw applicationResult.error;
+  const applicationByGymId = new Map((applicationResult.data || []).map((item) => [item.gym_id, item.id]));
+  const applicationIds = [...applicationByGymId.values()];
+  const gymPlanResult = applicationIds.length
+    ? await client.from('gym_business_subscriptions').select('application_id,tier')
+      .in('application_id', applicationIds).eq('status', 'active').gt('current_period_end', new Date().toISOString())
     : { data: [], error: null };
-  if (planResult.error) throw planResult.error;
-  const plans = new Map((planResult.data || []).map((plan) => [plan.user_id, plan.tier]));
-  const ranks = { free: 0, better: 1, best: 2 };
+  if (gymPlanResult.error) throw gymPlanResult.error;
   const gymsById = new Map();
-  for (const partner of partnerResult.data || []) {
-    const tier = plans.get(partner.user_id) || 'free';
-    const current = gymsById.get(partner.gym_id) || 'free';
-    if (ranks[tier] > ranks[current]) gymsById.set(partner.gym_id, tier);
+  const applicationPlans = new Map((gymPlanResult.data || []).map((plan) => [plan.application_id, plan.tier]));
+  for (const row of rows) {
+    const tier = applicationPlans.get(applicationByGymId.get(row.id));
+    if (tier) gymsById.set(row.id, tier);
   }
   const promotions = new Map();
   for (const promo of promotionResult.data || []) {
-    if (!plans.has(promo.user_id)) continue;
+    if (!applicationPlans.has(applicationByGymId.get(promo.entity_id))) continue;
     promotions.set(promo.entity_id, [...(promotions.get(promo.entity_id) || []), promo]);
   }
   return rows.map((row) => {
@@ -421,6 +420,12 @@ async function enrichTrainerRows(rows) {
 
 function mapDatabaseError(error) {
   const message = error?.message || '';
+  if (error?.code === '23505' && message.includes('gym_plan_one_pending_per_application')) {
+    return new RequestError(409, 'PAYMENT_REQUEST_PENDING', 'This application already has a payment request awaiting review.');
+  }
+  if (error?.code === '23505' && message.includes('gyms_application_id_key')) {
+    return new RequestError(409, 'PROFILE_ALREADY_LINKED', 'This gym application already has a published profile.');
+  }
   if (error?.code === '23505') return new RequestError(409, 'GYM_EXISTS', 'A gym with this listing ID already exists. Choose a different listing ID.');
   if (message.includes('Gym not found')) return new RequestError(404, 'GYM_NOT_FOUND', 'No gym profile was found with this listing ID.');
   if (message.includes('Monthly trainer request limit reached')) {
@@ -460,6 +465,35 @@ function mapDatabaseError(error) {
   }
   if (message.includes('Invalid inquiry details') || message.includes('Consent is required')) {
     return new RequestError(400, 'INVALID_INPUT', 'Check the inquiry details and provide consent before submitting.');
+  }
+  if (message.includes('An active Better or Best payment is required before approving')) {
+    return new RequestError(409, 'PLAN_REQUIRED', 'Verify an active Better or Best payment before approving this coach profile.');
+  }
+  if (message.includes('A verified, active gym application and payment are required')) {
+    return new RequestError(409, 'PLAN_REQUIRED', 'Verify an active Better or Best gym payment before publishing this profile.');
+  }
+  if (message.includes('Gym application not found')
+    || message.includes('Approved gym application not found')
+    || message.includes('Eligible gym application not found')) {
+    return new RequestError(404, 'APPLICATION_NOT_FOUND', 'No eligible gym application was found.');
+  }
+  if (message.includes('Gym plan request is no longer pending')
+    || message.includes('Business plan request is no longer pending')) {
+    return new RequestError(409, 'REQUEST_NOT_PENDING', 'This payment request has already been reviewed.');
+  }
+  if (message.includes('Gym plan request not found')) {
+    return new RequestError(404, 'PAYMENT_REQUEST_NOT_FOUND', 'Gym payment request was not found.');
+  }
+  if (message.includes('Declined gym application cannot be approved')) {
+    return new RequestError(409, 'APPLICATION_DECLINED', 'A declined gym application cannot be approved.');
+  }
+  if (message.includes('Only one pending') || message.includes('duplicate key value')) {
+    return new RequestError(409, 'PAYMENT_REQUEST_PENDING', 'This application already has a payment request awaiting review.');
+  }
+  if (message.includes('Choose the Better or Best plan')
+    || message.includes('Provide a valid GCash payment reference')
+    || message.includes('Provide a valid gym')) {
+    return new RequestError(400, 'INVALID_INPUT', 'Check the plan and payment reference details.');
   }
   if (message.includes('Availability timezone is invalid')
     || message.includes('Provide a valid weekly availability schedule')) {
@@ -777,7 +811,7 @@ export function createApp({ logger = console } = {}) {
       const pageSize = 500;
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await client.from('gyms')
-          .select(`${GYM_SELECT},published`)
+          .select(`${GYM_SELECT},published,application_id`)
           .order('sort_order')
           .order('id')
           .range(offset, offset + pageSize - 1);
@@ -785,9 +819,113 @@ export function createApp({ logger = console } = {}) {
         gyms.push(...(data || []));
         if ((data || []).length < pageSize) break;
       }
-      response.json({ data: gyms.map((gym) => ({ ...serializeGym(gym), published: gym.published })) });
+      response.json({ data: gyms.map((gym) => ({
+        ...serializeGym(gym),
+        published: gym.published,
+        applicationId: gym.application_id,
+      })) });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not list admin gym profiles');
+    }
+  });
+
+  app.get(`${API_PREFIX}/admin/gym-applications`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      const client = adminSupabase();
+      const [applicationsResult, paymentRequestsResult, subscriptionsResult] = await Promise.all([
+        client.from('gym_applications')
+          .select('id,inquiry_id,gym_name,contact_name,email,phone,location,application_status,gym_id,created_at,reviewed_at')
+          .order('created_at', { ascending: false }).limit(200),
+        client.from('gym_plan_requests')
+          .select('id,application_id,tier,amount,payment_reference,status,submitted_at,reviewed_at')
+          .order('submitted_at', { ascending: false }).limit(500),
+        client.from('gym_business_subscriptions')
+          .select('application_id,tier,status,current_period_end')
+          .order('current_period_end', { ascending: false }),
+      ]);
+      if (applicationsResult.error) throw applicationsResult.error;
+      if (paymentRequestsResult.error) throw paymentRequestsResult.error;
+      if (subscriptionsResult.error) throw subscriptionsResult.error;
+      const latestRequests = new Map();
+      for (const paymentRequest of paymentRequestsResult.data || []) {
+        if (!latestRequests.has(paymentRequest.application_id)) latestRequests.set(paymentRequest.application_id, paymentRequest);
+      }
+      const subscriptions = new Map((subscriptionsResult.data || []).map((item) => [item.application_id, item]));
+      response.json({ data: (applicationsResult.data || []).map((item) => ({
+        ...item,
+        latestRequest: latestRequests.get(item.id) || null,
+        subscription: subscriptions.get(item.id) || null,
+      })) });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not load gym applications');
+    }
+  });
+
+  app.post(`${API_PREFIX}/admin/gym-applications`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      const body = request.body || {};
+      const email = validateString(body.email, 'Email', 254).toLocaleLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new RequestError(400, 'INVALID_INPUT', 'Provide a valid email address.');
+      }
+      const tier = body.tier;
+      if (!['better', 'best'].includes(tier)) throw new RequestError(400, 'INVALID_INPUT', 'Choose the Better or Best plan.');
+      const paymentReference = validateString(body.paymentReference, 'GCash reference number', 100);
+      if (paymentReference.length < 4) throw new RequestError(400, 'INVALID_INPUT', 'Provide a valid GCash reference number.');
+      const inquiryId = body.inquiryId || null;
+      if (inquiryId && !validUuid(inquiryId)) throw new RequestError(400, 'INVALID_INQUIRY_ID', 'Inquiry ID is invalid.');
+      const { data, error } = await request.db.rpc('admin_create_gym_application', {
+        p_gym_name: validateString(body.gymName, 'Gym name', 120),
+        p_contact_name: validateString(body.contactName, 'Contact name', 80),
+        p_email: email,
+        p_phone: validateString(body.phone || '', 'Phone', 30, { optional: true }),
+        p_location: validateString(body.location, 'Location', 250),
+        p_tier: tier,
+        p_payment_reference: paymentReference,
+        p_inquiry_id: inquiryId,
+      });
+      if (error) throw mapDatabaseError(error);
+      response.status(201).json({ data: { id: data } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not record gym application');
+    }
+  });
+
+  app.post(`${API_PREFIX}/admin/gym-applications/:id/plan-requests`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      if (!validUuid(request.params.id)) throw new RequestError(400, 'INVALID_APPLICATION_ID', 'Gym application ID is invalid.');
+      const tier = request.body?.tier;
+      if (!['better', 'best'].includes(tier)) throw new RequestError(400, 'INVALID_INPUT', 'Choose the Better or Best plan.');
+      const paymentReference = validateString(request.body?.paymentReference, 'GCash reference number', 100);
+      if (paymentReference.length < 4) throw new RequestError(400, 'INVALID_INPUT', 'Provide a valid GCash reference number.');
+      const { data, error } = await request.db.rpc('admin_submit_gym_plan_request', {
+        p_application_id: request.params.id,
+        p_tier: tier,
+        p_payment_reference: paymentReference,
+      });
+      if (error) throw mapDatabaseError(error);
+      response.status(201).json({ data: { id: data } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not record gym plan payment');
+    }
+  });
+
+  app.patch(`${API_PREFIX}/admin/gym-plan-requests/:id`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      if (!validUuid(request.params.id)) throw new RequestError(400, 'INVALID_REQUEST_ID', 'Gym payment request ID is invalid.');
+      const decision = request.body?.status;
+      if (!['approved', 'declined'].includes(decision)) throw new RequestError(400, 'INVALID_INPUT', 'Choose approve or decline.');
+      const { error } = await request.db.rpc('admin_review_gym_plan_request', {
+        p_request_id: request.params.id, p_decision: decision,
+      });
+      if (error) throw mapDatabaseError(error);
+      response.json({ data: { id: request.params.id, status: decision } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not review gym plan payment');
     }
   });
 
@@ -795,6 +933,7 @@ export function createApp({ logger = console } = {}) {
     try {
       if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
       const body = request.body || {};
+      if (!validUuid(body.applicationId)) throw new RequestError(400, 'INVALID_APPLICATION_ID', 'Choose a verified gym application.');
       const id = validateString(body.id, 'Listing ID', 120);
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
         throw new RequestError(400, 'INVALID_INPUT', 'Listing ID must use lowercase letters, numbers, and hyphens.');
@@ -814,6 +953,7 @@ export function createApp({ logger = console } = {}) {
         p_contact_url: contactUrl,
         p_equipment: validateGymList(body.equipment, 'Equipment'),
         p_amenities: validateGymList(body.amenities, 'Amenities'),
+        p_application_id: body.applicationId,
       });
       if (error) throw mapDatabaseError(error);
       response.status(201).json({ data: { id: data, published: true } });
@@ -855,9 +995,7 @@ export function createApp({ logger = console } = {}) {
 
   app.get(`${API_PREFIX}/me/business-plan`, async (request, response) => {
     try {
-      if (!['trainer', 'gym_partner'].includes(request.profile.role)) {
-        throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
-      }
+      if (request.profile.role !== 'trainer') throw new RequestError(403, 'ROLE_REQUIRED', 'Coach account required.');
       const [plan, requestResult] = await Promise.all([
         activeBusinessPlan(request),
         request.db.from('business_plan_requests').select('id,tier,amount,payment_reference,status,submitted_at')
@@ -872,9 +1010,7 @@ export function createApp({ logger = console } = {}) {
 
   app.post(`${API_PREFIX}/me/business-plan-requests`, async (request, response) => {
     try {
-      if (!['trainer', 'gym_partner'].includes(request.profile.role)) {
-        throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
-      }
+      if (request.profile.role !== 'trainer') throw new RequestError(403, 'ROLE_REQUIRED', 'Coach account required.');
       const tier = request.body?.tier;
       if (!['better', 'best'].includes(tier)) throw new RequestError(400, 'INVALID_INPUT', 'Choose the Better or Best plan.');
       const paymentReference = validateString(request.body?.paymentReference, 'GCash reference number', 100);
@@ -895,7 +1031,7 @@ export function createApp({ logger = console } = {}) {
 
   app.get(`${API_PREFIX}/me/business-promotions`, async (request, response) => {
     try {
-      if (!['trainer', 'gym_partner'].includes(request.profile.role)) throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      if (request.profile.role !== 'trainer') throw new RequestError(403, 'ROLE_REQUIRED', 'Coach account required.');
       const { data, error } = await adminSupabase().from('business_promotions')
         .select('id,entity_type,entity_id,title,description,promo_code,starts_at,ends_at,created_at')
         .eq('user_id', request.profile.id).order('starts_at', { ascending: false }).limit(30);
@@ -908,22 +1044,13 @@ export function createApp({ logger = console } = {}) {
 
   app.post(`${API_PREFIX}/me/business-promotions`, async (request, response) => {
     try {
-      if (!['trainer', 'gym_partner'].includes(request.profile.role)) throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      if (request.profile.role !== 'trainer') throw new RequestError(403, 'ROLE_REQUIRED', 'Coach account required.');
       const plan = await activeBusinessPlan(request);
       const limits = BUSINESS_LIMITS[plan.tier] || BUSINESS_LIMITS.free;
       if (!limits.promotions) throw new RequestError(403, 'PLAN_REQUIRED', 'Upgrade to Better to publish a promotion.');
       const body = request.body || {};
-      const entityType = request.profile.role === 'trainer' ? 'trainer' : body.entityType;
-      const entityId = entityType === 'trainer' ? request.profile.id : validateString(body.entityId, 'Gym', 120);
-      if (!['gym', 'trainer'].includes(entityType) || (entityType === 'trainer' && request.profile.role !== 'trainer')) {
-        throw new RequestError(400, 'INVALID_INPUT', 'Choose one of your approved business profiles.');
-      }
-      if (entityType === 'gym') {
-        const { data: assignment, error } = await request.db.from('gym_partners').select('gym_id')
-          .eq('user_id', request.profile.id).eq('gym_id', entityId).not('approved_at', 'is', null).maybeSingle();
-        if (error) throw error;
-        if (!assignment) throw new RequestError(403, 'FORBIDDEN', 'You can only promote an approved gym assigned to your account.');
-      }
+      const entityType = 'trainer';
+      const entityId = request.profile.id;
       const title = validateString(body.title, 'Promotion title', 80);
       const description = validateString(body.description, 'Promotion details', 300);
       const promoCode = body.promoCode ? validateString(body.promoCode, 'Promo code', 40) : null;
@@ -951,7 +1078,7 @@ export function createApp({ logger = console } = {}) {
 
   app.delete(`${API_PREFIX}/me/business-promotions/:id`, async (request, response) => {
     try {
-      if (!['trainer', 'gym_partner'].includes(request.profile.role)) throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      if (request.profile.role !== 'trainer') throw new RequestError(403, 'ROLE_REQUIRED', 'Coach account required.');
       if (!validUuid(request.params.id)) throw new RequestError(400, 'INVALID_INPUT', 'Promotion ID is invalid.');
       const { error } = await adminSupabase().from('business_promotions').delete()
         .eq('id', request.params.id).eq('user_id', request.profile.id);
@@ -964,21 +1091,14 @@ export function createApp({ logger = console } = {}) {
 
   app.get(`${API_PREFIX}/me/business-analytics`, async (request, response) => {
     try {
-      if (!['trainer', 'gym_partner'].includes(request.profile.role)) throw new RequestError(403, 'ROLE_REQUIRED', 'A coach or gym partner account is required.');
+      if (request.profile.role !== 'trainer') throw new RequestError(403, 'ROLE_REQUIRED', 'Coach account required.');
       const plan = await activeBusinessPlan(request);
       const limits = BUSINESS_LIMITS[plan.tier] || BUSINESS_LIMITS.free;
       if (!limits.analyticsDays) throw new RequestError(403, 'PLAN_REQUIRED', 'Upgrade to Better to view profile analytics.');
       const entityType = request.query.entityType?.toString();
       const entityId = request.query.entityId?.toString();
-      if (!['gym', 'trainer'].includes(entityType) || !entityId) throw new RequestError(400, 'INVALID_INPUT', 'Choose a profile to view analytics.');
-      if (request.profile.role === 'trainer') {
-        if (entityType !== 'trainer' || entityId !== request.profile.id) throw new RequestError(403, 'FORBIDDEN', 'You can only view your own coach analytics.');
-      } else {
-        if (entityType !== 'gym') throw new RequestError(403, 'FORBIDDEN', 'Gym partner analytics are limited to assigned gyms.');
-        const { data: assignment, error } = await request.db.from('gym_partners').select('gym_id')
-          .eq('user_id', request.profile.id).eq('gym_id', entityId).not('approved_at', 'is', null).maybeSingle();
-        if (error) throw error;
-        if (!assignment) throw new RequestError(403, 'FORBIDDEN', 'You can only view analytics for assigned gyms.');
+      if (entityType !== 'trainer' || entityId !== request.profile.id) {
+        throw new RequestError(403, 'FORBIDDEN', 'You can only view your own coach analytics.');
       }
       const days = limits.analyticsDays;
       const today = new Date();
@@ -1124,7 +1244,18 @@ export function createApp({ logger = console } = {}) {
         .select('user_id,display_name,bio,specialties,service_areas,avatar_url,verification_status,is_active,updated_at')
         .order('updated_at', { ascending: false }).limit(300);
       if (error) throw error;
-      response.json({ data: data || [] });
+      const trainerIds = (data || []).map((trainer) => trainer.user_id);
+      const planResult = trainerIds.length
+        ? await adminSupabase().from('business_subscriptions')
+          .select('user_id,tier,current_period_end,status')
+          .in('user_id', trainerIds).eq('status', 'active').gt('current_period_end', new Date().toISOString())
+        : { data: [], error: null };
+      if (planResult.error) throw planResult.error;
+      const plans = new Map((planResult.data || []).map((plan) => [plan.user_id, plan]));
+      response.json({ data: (data || []).map((trainer) => ({
+        ...trainer,
+        businessPlan: plans.get(trainer.user_id) || null,
+      })) });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not load trainer reviews');
     }
@@ -1138,11 +1269,14 @@ export function createApp({ logger = console } = {}) {
       if (!['approved', 'rejected'].includes(status)) {
         throw new RequestError(400, 'INVALID_INPUT', 'Trainer review status must be approved or rejected.');
       }
-      const { data, error } = await adminSupabase().from('trainer_profiles')
-        .update({ verification_status: status })
-        .eq('user_id', request.params.id)
-        .select('user_id,display_name,verification_status,updated_at').maybeSingle();
-      if (error) throw error;
+      const { error } = await request.db.rpc('admin_review_trainer_profile', {
+        p_user_id: request.params.id, p_decision: status,
+      });
+      if (error) throw mapDatabaseError(error);
+      const { data, error: profileError } = await adminSupabase().from('trainer_profiles')
+        .select('user_id,display_name,verification_status,updated_at')
+        .eq('user_id', request.params.id).maybeSingle();
+      if (profileError) throw profileError;
       if (!data) throw new RequestError(404, 'TRAINER_NOT_FOUND', 'No trainer profile was found.');
       response.json({ data });
     } catch (error) {
@@ -1168,7 +1302,7 @@ export function createApp({ logger = console } = {}) {
       if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
       if (!validUuid(request.params.id)) throw new RequestError(400, 'INVALID_INQUIRY_ID', 'Inquiry ID is invalid.');
       const status = request.body?.status;
-      if (!['pending', 'under_review', 'onboarding_invited', 'details_received', 'profile_setup', 'published', 'declined', 'closed'].includes(status)) {
+      if (!['pending', 'under_review', 'onboarding_invited', 'details_received', 'profile_setup', 'declined', 'closed'].includes(status)) {
         throw new RequestError(400, 'INVALID_INPUT', 'Choose a valid gym inquiry workflow status.');
       }
       const { data: previous, error: lookupError } = await request.db.from('gym_partner_inquiries')
@@ -1187,31 +1321,6 @@ export function createApp({ logger = console } = {}) {
       response.json({ data: { ...data, emailDelivery } });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not update partnership inquiry');
-    }
-  });
-
-  app.post(`${API_PREFIX}/admin/partners`, async (request, response) => {
-    try {
-      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
-      const body = request.body || {};
-      const email = validateString(body.email, 'Email', 254).toLocaleLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        throw new RequestError(400, 'INVALID_INPUT', 'Provide a valid email address.');
-      }
-      const displayName = validateString(body.displayName, 'Display name', 80);
-      const gymId = validateString(body.gymId, 'Gym ID', 120);
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(gymId)) {
-        throw new RequestError(400, 'INVALID_INPUT', 'Gym ID must be a lowercase slug.');
-      }
-      const { error } = await request.db.rpc('admin_invite_partner', {
-        p_email: email,
-        p_display_name: displayName,
-        p_gym_id: gymId,
-      });
-      if (error) throw mapDatabaseError(error);
-      response.status(201).json({ data: {} });
-    } catch (error) {
-      sendSupabaseError(error, response, logger, 'Could not assign gym partner access');
     }
   });
 
@@ -1499,65 +1608,6 @@ export function createApp({ logger = console } = {}) {
       response.json({ data: {} });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not update trainer request');
-    }
-  });
-
-  app.get(`${API_PREFIX}/me/partner-gyms`, async (request, response) => {
-    try {
-      if (request.profile.role !== 'gym_partner') throw new RequestError(403, 'ROLE_REQUIRED', 'Approved gym partner account required.');
-      const { data, error } = await request.db.from('gym_partners')
-        .select('gym_id,gyms(*)').eq('user_id', request.profile.id).not('approved_at', 'is', null);
-      if (error) throw error;
-      const plan = await activeBusinessPlan(request);
-      response.json({ data: { gyms: data.map((item) => item.gyms).filter(Boolean), plan } });
-    } catch (error) {
-      sendSupabaseError(error, response, logger, 'Could not load partner gyms');
-    }
-  });
-
-  app.patch(`${API_PREFIX}/me/partner-gyms/:id`, async (request, response) => {
-    try {
-      if (request.profile.role !== 'gym_partner') throw new RequestError(403, 'ROLE_REQUIRED', 'Approved gym partner account required.');
-      const allowed = ['name', 'area', 'address', 'monthly', 'day', 'category', 'description', 'hours', 'image', 'contact_url', 'tagline', 'programs', 'services', 'portfolio'];
-      const stringLimits = { name: 120, area: 120, address: 250, category: 80, description: 4000, hours: 250, tagline: 180 };
-      const body = request.body || {};
-      const hasEnhanced = ['tagline', 'programs', 'services', 'portfolio'].some((key) => Object.hasOwn(body, key));
-      const plan = hasEnhanced ? await activeBusinessPlan(request) : { tier: 'free' };
-      const limits = BUSINESS_LIMITS[plan.tier] || BUSINESS_LIMITS.free;
-      if (hasEnhanced && plan.tier === 'free') {
-        throw new RequestError(403, 'PLAN_REQUIRED', 'Upgrade to Better to edit enhanced profile content.');
-      }
-      const patch = {};
-      for (const [key, value] of Object.entries(body)) {
-        if (!allowed.includes(key)) throw new RequestError(400, 'INVALID_INPUT', `Cannot update ${key}.`);
-        if (key === 'monthly' || key === 'day') {
-          if (!Number.isSafeInteger(value) || value < 0 || value > 1000000) {
-            throw new RequestError(400, 'INVALID_INPUT', `${key} must be a whole number from 0 to 1000000.`);
-          }
-          patch[key] = value;
-        } else if (key === 'programs' || key === 'services') {
-          patch[key] = validateShowcase(value, key === 'programs' ? 'Programs' : 'Services', limits.showcaseItems);
-        } else if (key === 'portfolio') {
-          patch.portfolio = validatePortfolio(value, limits.portfolio);
-        } else if (key === 'contact_url' && (value === null || value === '')) {
-          patch[key] = null;
-        } else {
-          const label = key.replaceAll('_', ' ');
-          patch[key] = key === 'image' || key === 'contact_url'
-            ? validateHttpsUrl(value, label)
-            : key === 'tagline'
-              ? validateString(value, label, stringLimits[key], { optional: true })
-              : validateString(value, label, stringLimits[key]);
-        }
-      }
-      if (!Object.keys(patch).length) throw new RequestError(400, 'INVALID_INPUT', 'Provide at least one gym field to update.');
-      const { data, error } = await request.db.from('gyms').update(patch)
-        .eq('id', request.params.id).select(GYM_SELECT).maybeSingle();
-      if (error) throw error;
-      if (!data) throw new RequestError(404, 'GYM_NOT_FOUND', 'No editable gym was found.');
-      response.json({ data: serializeGym(data) });
-    } catch (error) {
-      sendSupabaseError(error, response, logger, 'Could not update partner gym');
     }
   });
 
