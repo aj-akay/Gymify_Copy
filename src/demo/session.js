@@ -1,7 +1,7 @@
 const sessionKey = 'gymify:dev-demo:signed-in';
 const roleKey = 'gymify:dev-demo:role';
 const roles = [
-  ['gym_goer', 'Gym-goer'], ['trainer', 'Trainer'], ['gym_partner', 'Gym partner'], ['admin', 'Administrator'],
+  ['gym_goer', 'Gym-goer'], ['trainer', 'Trainer'], ['admin', 'Administrator'],
 ];
 let signedIn = true;
 let role = 'gym_goer';

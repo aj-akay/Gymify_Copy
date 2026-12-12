@@ -13,9 +13,8 @@ const destinations = [
 ];
 const roleDestinations = {
   trainer: [{ path: '/trainer/dashboard', label: 'Trainer Dashboard', Icon: Dumbbell }],
-  gym_partner: [{ path: '/gym/dashboard', label: 'Gym Management', Icon: House }],
 };
-const roleLabels = { gym_goer: 'Gym-goer', trainer: 'Trainer', gym_partner: 'Gym partner', admin: 'Administrator' };
+const roleLabels = { gym_goer: 'Gym-goer', trainer: 'Trainer', admin: 'Administrator' };
 
 export default function Navbar({ children }) {
   const [panel, setPanel] = useState(null);

@@ -1,4 +1,4 @@
-import { demoCoaches, demoPrivateCoach } from './fixtures';
+import { demoCoaches, demoGyms, demoPrivateCoach } from './fixtures';
 
 const trainerId = 'gymify-demo-trainer';
 const coach = demoCoaches[0];
@@ -10,6 +10,7 @@ let trainerProfile = {
     ...demoPrivateCoach.availability,
     { id: 'demo-slot-4', weekday: 1, starts_at: '15:00:00', ends_at: '17:00:00', timezone: 'Asia/Manila' },
   ],
+  businessPlan: { tier: 'better', status: 'active', current_period_end: '2027-01-30T00:00:00.000Z' },
 };
 let inbox = [
   { id: 'demo-incoming-connection', trainer_id: trainerId, kind: 'connection', status: 'pending',
@@ -21,22 +22,89 @@ let inbox = [
 let trainerReviews = [{
   user_id: 'demo-review-coach', display_name: 'Sample Coach', bio: 'Strength and mobility coaching for beginners.',
   specialties: ['Strength training', 'Mobility'], service_areas: ['Naga City'], avatar_url: demoCoaches[2].avatarUrl,
-  verification_status: 'pending', updated_at: '2026-12-03T06:00:00.000Z',
+  verification_status: 'pending', businessPlan: { tier: 'better', status: 'active', current_period_end: '2027-01-30T00:00:00.000Z' },
+  updated_at: '2026-12-03T06:00:00.000Z',
 }];
 let inquiries = [{
   id: 'demo-inquiry', gym_name: 'Sample Training Studio', contact_name: 'Sample Owner', email: 'owner@example.test',
   phone: null, location: 'Naga City', status: 'pending', created_at: '2026-12-04T06:00:00.000Z',
   message: 'We’d like to list our training space and share our hours and membership options.',
 }];
+let gymApplications = [];
+let nextGymApplicationId = 1;
+let demoGymProfiles = demoGyms.map((gym) => ({ ...gym, published: true, applicationId: null }));
 
 const ok = (data) => Response.json({ data });
 const forbidden = () => Response.json({ error: { code: 'ROLE_REQUIRED', message: 'This preview requires the matching account role.' } }, { status: 403 });
+const invalid = (message) => Response.json({ error: { code: 'DEMO_UNAVAILABLE', message } }, { status: 400 });
 
 export function demoSupportResponse(path, method, body, role) {
   if (path.startsWith('/admin/')) {
     if (role !== 'admin') return forbidden();
     if (method === 'GET' && path === '/admin/trainers') return ok(trainerReviews);
     if (method === 'GET' && path === '/admin/partnership-inquiries') return ok(inquiries);
+    if (method === 'GET' && path === '/admin/gyms') return ok(demoGymProfiles);
+    if (method === 'GET' && path === '/admin/gym-applications') return ok(gymApplications);
+    if (method === 'POST' && path === '/admin/gym-applications') {
+      const values = JSON.parse(body || '{}');
+      const id = `demo-gym-application-${nextGymApplicationId++}`;
+      const paymentRequest = {
+        id: `${id}-payment-1`, application_id: id, tier: values.tier,
+        amount: values.tier === 'best' ? 2500 : 1500,
+        payment_reference: values.paymentReference, status: 'pending', submitted_at: new Date().toISOString(),
+      };
+      gymApplications = [{
+        id, inquiry_id: values.inquiryId || null, gym_name: values.gymName,
+        contact_name: values.contactName, email: values.email, phone: values.phone || null,
+        location: values.location, application_status: 'pending', gym_id: null,
+        created_at: new Date().toISOString(), latestRequest: paymentRequest, subscription: null,
+      }, ...gymApplications];
+      return ok({ id });
+    }
+    if (method === 'POST' && path.startsWith('/admin/gym-applications/') && path.endsWith('/plan-requests')) {
+      const applicationId = path.split('/')[3];
+      const application = gymApplications.find((item) => item.id === applicationId);
+      if (!application) return invalid('Gym application not found in this preview.');
+      const values = JSON.parse(body || '{}');
+      const paymentRequest = {
+        id: `${applicationId}-payment-${Date.now()}`, application_id: applicationId,
+        tier: values.tier, amount: values.tier === 'best' ? 2500 : 1500,
+        payment_reference: values.paymentReference, status: 'pending', submitted_at: new Date().toISOString(),
+      };
+      application.latestRequest = paymentRequest;
+      return ok({ id: paymentRequest.id });
+    }
+    if (method === 'PATCH' && path.startsWith('/admin/gym-plan-requests/')) {
+      const requestId = path.split('/').at(-1);
+      const application = gymApplications.find((item) => item.latestRequest?.id === requestId);
+      if (!application) return invalid('Gym payment request not found in this preview.');
+      const { status } = JSON.parse(body || '{}');
+      if (!['approved', 'declined'].includes(status)) return invalid('Choose approve or decline.');
+      application.latestRequest.status = status;
+      if (status === 'approved') {
+        application.application_status = 'approved';
+        const currentEnd = application.subscription?.current_period_end;
+        const periodStart = currentEnd && new Date(currentEnd) > new Date() ? new Date(currentEnd) : new Date();
+        periodStart.setDate(periodStart.getDate() + 30);
+        application.subscription = {
+          application_id: application.id, tier: application.latestRequest.tier,
+          status: 'active', current_period_end: periodStart.toISOString(),
+        };
+      }
+      return ok({ id: requestId, status });
+    }
+    if (method === 'POST' && path === '/admin/gyms') {
+      const values = JSON.parse(body || '{}');
+      const application = gymApplications.find((item) => item.id === values.applicationId);
+      if (application?.application_status !== 'approved' || !application.subscription) {
+        return invalid('Verify an active gym plan before creating the profile.');
+      }
+      application.gym_id = values.id;
+      demoGymProfiles = [...demoGymProfiles, {
+        ...values, sample: false, published: true, applicationId: application.id,
+      }];
+      return ok({ id: values.id, published: true });
+    }
     if (method === 'PATCH') {
       const [, , resource, id] = path.split('/');
       const { status } = JSON.parse(body || '{}');

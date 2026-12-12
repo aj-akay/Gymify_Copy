@@ -106,7 +106,6 @@ export const demoUser = { id: 'gymify-demo-member', name: 'Demo Gym-goer', role:
 const demoUsers = {
   gym_goer: demoUser,
   trainer: { id: 'gymify-demo-trainer', name: 'Demo Trainer', role: 'trainer' },
-  gym_partner: { id: 'gymify-demo-partner', name: 'Demo Gym Partner', role: 'gym_partner' },
   admin: { id: 'gymify-demo-admin', name: 'Demo Administrator', role: 'admin' },
 };
 export const demoUserForRole = (role) => demoUsers[role];

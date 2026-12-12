@@ -27,6 +27,7 @@ export default function AuthPage({ mode = 'login' }) {
   const [params] = useSearchParams();
   const { hash } = useLocation();
   const oauthCallback = params.get('oauth') === 'true';
+  const signupRole = params.get('role') === 'trainer' ? 'trainer' : 'gym_goer';
   const [providerTermsPending, setProviderTermsPending] = useState(() => {
     if (params.get('oauth') !== 'true') return false;
     try { return sessionStorage.getItem('gymify:pending-terms-version') === TERMS_VERSION; }
@@ -173,7 +174,7 @@ export default function AuthPage({ mode = 'login' }) {
     <form onSubmit={submit} className="account-form" aria-busy={busy}>
       {signup && <>
         <label>Name<input name="name" autoComplete="name" placeholder="Enter full name" required maxLength={80} /></label>
-        <label>Account type<select name="role" defaultValue="gym_goer" required>
+        <label>Account type<select name="role" defaultValue={signupRole} required>
           <option value="gym_goer">Gym-goer</option><option value="trainer">Trainer</option>
         </select></label>
       </>}

@@ -237,12 +237,18 @@ function Dashboard({ user, demo }) {
   const availabilityChanged = scheduleSignature(slots) !== scheduleSignature(loadSlots(profile));
   const avatar = avatarPreview || (!removeAvatar && profile.avatar_url);
   const approval = profile.verification_status || 'pending';
-  const isListed = approval === 'approved' && profile.is_active !== false;
+  const hasPaidPlan = ['better', 'best'].includes(profile.businessPlan?.tier);
+  const isListed = approval === 'approved' && profile.is_active !== false && hasPaidPlan;
+  const visibilityStatus = isListed ? 'Approved · listed'
+    : approval === 'rejected' ? 'Profile rejected'
+      : approval === 'approved' && !hasPaidPlan ? 'Approved · Good · private'
+        : hasPaidPlan ? 'Paid · awaiting approval'
+          : 'Good · private draft';
 
   return <div className="container discovery-page support-page trainer-workspace">
     <header className="discovery-heading support-heading"><div><h1>Trainer dashboard</h1><p>Manage your profile, weekly availability, and incoming requests.</p></div>
       <div className="support-status"><ShieldCheck size={18} aria-hidden="true" /><span>{profile.display_name || 'Trainer account'}</span>
-        <strong>{approval === 'approved' ? (isListed ? 'Approved · Listed' : 'Approved · Inactive') : approval === 'rejected' ? 'Profile rejected' : 'Pending approval'}</strong>
+        <strong>{visibilityStatus}</strong>
       </div>
     </header>
     <nav className="support-anchors" aria-label="Trainer dashboard sections">
@@ -255,7 +261,14 @@ function Dashboard({ user, demo }) {
         <form className="profile-panel support-form" id="trainer-profile" onSubmit={saveProfile}>
           <fieldset disabled={Boolean(busy)}>
             <legend>Public profile</legend>
-            <p>{isListed ? 'Your approved profile is visible in coach discovery.' : 'Your profile must be approved and active to appear in coach discovery.'}</p>
+            <p>{isListed
+              ? 'Your approved profile is visible in coach discovery while your paid plan is active.'
+              : !hasPaidPlan
+                ? 'Good is free for drafting your profile, but it stays private. Choose Better or Best, then Spotter will verify payment and review your profile before listing it.'
+                : approval === 'approved'
+                  ? 'Your profile is approved, but its public listing is hidden because there is no active paid plan.'
+                  : 'Your paid plan is active. Spotter must approve your profile before it appears in coach discovery.'}</p>
+            {!hasPaidPlan && <Link className="button button-secondary" to="/plans">Choose Better or Best</Link>}
             <label>Biography<textarea name="bio" rows={4} maxLength={2000} defaultValue={profile.bio || ''} /></label>
             <label>Specialties <small>Separate specialties with commas.</small><input name="specialties" maxLength={1200} defaultValue={profile.specialties?.join(', ') || ''} /></label>
             <label>Service areas <small>Separate areas with commas.</small><input name="serviceAreas" maxLength={1200} defaultValue={profile.service_areas?.join(', ') || ''} /></label>

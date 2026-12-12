@@ -42,7 +42,7 @@ Open `http://localhost:5173`. Look for the **Development demo** banner. The prev
 
 Use **Preview account screens** or **Reset demo onboarding** in the account menu to review the auth forms and intro. The demo account can be signed out to check the guest experience. Use sample values in demo forms. The preview does not send verification or recovery emails or change real passwords.
 
-Use **Preview role** in the account menu to inspect the trainer or administrator dashboard, or switch back to a gym-goer or gym partner. Trainer edits and admin review updates affect only the current demo session. Demo photo uploads, payments, and email delivery are disabled.
+Use **Preview role** in the account menu to inspect the trainer or administrator dashboard, or switch back to a gym-goer. Trainer edits and admin review updates affect only the current demo session. Demo photo uploads, payments, and email delivery are disabled.
 
 To return to real services, remove the flag or set it to `false` and restart Vite. The flag defaults to off and is ignored by production builds. The preview never activates in response to an API failure.
 
@@ -53,9 +53,10 @@ To return to real services, remove the flag or set it to `false` and restart Vit
    Apply [the trainer avatar storage migration](./supabase/migrations/20261117000000_trainer_avatar_storage.sql) to enable profile photo uploads.
 3. To enable Premium payments, also run [`supabase/migrations/20261118000000_paymongo_premium_checkout.sql`](./supabase/migrations/20261118000000_paymongo_premium_checkout.sql).
 4. Run [`supabase/migrations/20261119000000_gym_inquiry_review_status.sql`](./supabase/migrations/20261119000000_gym_inquiry_review_status.sql) to enable the `under_review` status for gym-owner inquiries.
-5. In **Authentication → URL Configuration**, set the Site URL to your production app and add the exact local and production callback URLs, including `/login` and `/reset-password`.
-6. Copy the project URL and public anon key to `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Put the project URL, anon key, and service-role key in the server environment as `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. The service-role key bypasses RLS; it must never use a `VITE_` variable or be exposed to a browser.
-7. Before launch, replace the sample gyms with verified listings and update their sample status. Do not present seeded data as real businesses.
+5. Apply the remaining migrations in timestamp order, including [`supabase/migrations/20261213000000_paid_business_listings.sql`](./supabase/migrations/20261213000000_paid_business_listings.sql), to require verified paid plans for real coach and gym listings and add manual gym application review.
+6. In **Authentication → URL Configuration**, set the Site URL to your production app and add the exact local and production callback URLs, including `/login` and `/reset-password`.
+7. Copy the project URL and public anon key to `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Put the project URL, anon key, and service-role key in the server environment as `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. The service-role key bypasses RLS; it must never use a `VITE_` variable or be exposed to a browser.
+8. Seeded gyms are fictional demo listings and remain visible for preview purposes. Do not represent them as real businesses. Real gym profiles must be created from a manually recorded application after Better/Best payment verification.
 
 ## Set up PayMongo Premium
 
@@ -90,9 +91,9 @@ Vercel deploys the frontend and API together, but it does not create/configure t
 
 ## Approvals and launch operations
 
-- Gym-partner inquiries are stored privately with a `pending` status. Admins can move them to `under_review`, `approved`, or `declined` in `/admin`; each status change emails the gym owner when email delivery is configured. New inquiries also email the configured admin inbox and send the owner a receipt.
+- Free gym partnership inquiries are stored privately. Admins manage the inquiry and send the external Google Form themselves; there is no Google Forms integration. After receiving the completed form and payment details, manually record the gym application in **Admin → Gym profiles**. Only verified Better or Best plans can be used to build and publish a real gym listing. Gym owners do not need Spotter accounts.
 - To enable these emails, configure the server-only `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `ADMIN_NOTIFICATION_EMAIL` variables. Resend requires a sender address on a domain verified in Resend; the admin inbox can be a Gmail address. Email delivery is optional during local development, and the form will say when email is not configured. Never put these values in a `VITE_` variable.
-- Create and email-invite the partner's user in **Supabase → Authentication → Users** first. Then an authenticated admin can assign approved partner access with `POST /api/v1/admin/partners` using `{ "email": "...", "displayName": "...", "gymId": "..." }`. The target gym must already exist.
+- Coaches can draft a profile for free on Good. Better (₱1,500/month) or Best (₱2,500/month) payment must be verified before an admin can approve and list the profile. A listing is hidden when its paid period expires.
 - Trainer approvals and gym partnership inquiries are managed in the admin dashboard at `/admin`. Its notification bar refreshes pending counts every minute while open; keep admin access tightly restricted.
 - To bootstrap the first admin, create and verify your own account, then run this in the Supabase SQL Editor as project owner, replacing the email:
 

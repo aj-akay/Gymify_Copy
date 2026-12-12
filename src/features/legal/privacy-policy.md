@@ -20,10 +20,9 @@ If you have questions, concerns, or requests regarding your personal information
 This Privacy Policy applies to individuals who access or use Spotter, including:
 Gym-goers: Individuals who create accounts to discover gyms, browse trainer profiles, save gyms, and request connections or training sessions.
 Trainers or Coaches: Individuals who register to create professional profiles, provide fitness-related services, and receive connection or session requests.
-Gym Partners: Existing Spotter accounts assigned by an administrator to manage an associated gym's information and business features.
-Prospective Gym Partners: Gym owners or representatives who submit partnership inquiries.
+Gym Owners or Representatives: Individuals who browse gym listings, submit free partnership inquiries, or provide information for an externally managed gym application.
 Website Visitors: Individuals who browse publicly accessible gym and trainer listings without necessarily creating an account.
-Spotter Administrators: Authorized personnel who manage platform operations, account approvals, inquiries, subscriptions, and other administrative activities.
+Spotter Administrators: Authorized personnel who manage platform operations, account approvals, inquiries, gym applications, payment verification, subscriptions, and other administrative activities.
 This Policy applies to information processed through Spotter's application and related services. Separate privacy notices may apply to third-party services or external forms used in connection with Spotter.
 ## 4. Personal Information We Collect
 The information Spotter collects depends on how you use the platform and which features you access.
@@ -73,7 +72,7 @@ Start and end times
 Time zone
 Trainers may also receive and process connection or session requests from gym-goers. These requests may contain the requester's name, message, proposed session time, and request status.
 Private contact information and availability are not intended for general public display. They may be accessed by the trainer and by a gym-goer with an accepted connection, subject to the platform's access controls.
-### 4.4 Information from Gym Owners and Prospective Gym Partners
+### 4.4 Information from Gym Owners and Representatives
 When a prospective gym owner or representative submits a partnership inquiry, Spotter may collect:
 Gym name
 Contact person's name
@@ -83,26 +82,19 @@ Gym location
 Additional message or inquiry details
 Consent to the processing of submitted information
 Date and time of consent
-Spotter uses this information to review partnership applications, communicate with the applicant, and coordinate the gym onboarding process.
+Spotter uses this information to respond to the inquiry and communicate about the gym onboarding process. An inquiry is not itself a gym application.
 Inquiry records may also contain internal administrative information, including inquiry identifiers, review status, and timestamps.
-External Gym Onboarding Form: Spotter may direct prospective gym partners to an external form, such as a Google Form, during the onboarding process. The fields and information collected through that external form are not fully represented in Spotter's inspected application repository. Any additional information collected through that form must be covered by an appropriate privacy notice presented through that form or its operator.
-### 4.5 Information from Gym Partners
-Gym partners may provide or manage information associated with their assigned gym, including:
+External Gym Onboarding Form: Spotter administrators may direct applicants to an externally managed form, such as a Google Form. Spotter does not integrate with or automatically import responses from that form. Information collected by the form operator is subject to the form's own privacy notice and practices.
+### 4.5 Information Used for Gym Applications and Listings
+After an applicant completes the external process, Spotter administrators may manually record application information and gym details, including:
 Gym name
-Gym location and address
-Gym category
-Monthly membership rate
-Day-pass rate
-Description
-Operating hours
-Contact links
-Gym photographs
-Equipment and amenities
-Programs and services
-Optional pricing information
-Portfolio links and captions
-Promotional content and discount codes
-These details are generally intended to describe the gym and its services. Information approved and published through Spotter may become publicly accessible.
+Applicant or contact name
+Contact email address and phone number
+Application and review status
+Plan tier, subscription period, and payment verification status
+Payment reference information provided for manual verification
+Gym profile details and content supplied for the listing
+Authorized administrators use application and payment information for review and listing administration. Approved gym profile details may become publicly accessible.
 ### 4.6 Payment and Subscription Information
 Spotter processes payment-related information when users purchase subscriptions or business plans.
 For gym-goer Premium subscriptions, Spotter uses PayMongo-hosted checkout. The application stores payment-related references and records, including:
@@ -113,7 +105,7 @@ Creation timestamp
 Payment timestamp, when applicable
 PayMongo handles payment method details through its hosted checkout process.
 Spotter's inspected application code does not store card numbers, card security codes, GCash PINs, or complete payment credentials in its application database.
-For business plan applications, Spotter may collect a GCash payment reference number. This reference is used by authorized administrators to verify payment and process the requested business plan.
+For business-plan applications, Spotter may store payment reference details manually entered by an administrator from the external application process. Authorized administrators use these details to verify payment and process the requested plan. Spotter does not integrate with the external application form or payment provider for these business-plan submissions.
 Spotter may also maintain subscription information such as:
 Subscription tier
 Subscription status
@@ -164,13 +156,12 @@ Deliver submitted messages to the intended trainer.
 Allow trainers to review, accept, or decline requests.
 Allow gym-goers to monitor or cancel eligible pending requests.
 Facilitate coordination of proposed training sessions.
-### 5.4 Gym Partnership and Listing Management
-Receive and review gym partnership inquiries.
-Contact prospective gym partners.
-Coordinate onboarding.
-Create and publish gym listings.
-Allow authorized gym partners to manage permitted listing information.
-Maintain administrative records of partnership applications.
+### 5.4 Gym Inquiry, Application, and Listing Management
+Receive and respond to free gym partnership inquiries.
+Coordinate applications managed through an external form.
+Manually record and review gym application and payment information.
+Create and publish eligible gym listings.
+Maintain administrative records of applications and listing eligibility.
 ### 5.5 Subscription and Payment Processing
 Initiate payment checkout sessions.
 Record payment references and transaction statuses.
@@ -183,7 +174,7 @@ Review trainer applications.
 Approve or reject trainer profiles.
 Review gym partnership inquiries.
 Review business plan payment submissions.
-Manage gym partner assignments.
+Manage gym applications and payment verification.
 Manage subscriptions and account-related administrative records.
 Maintain the operational integrity of Spotter.
 ### 5.7 Analytics and Service Improvement
@@ -214,6 +205,7 @@ Contact links
 Eligible programs and services
 Promotional details and discount codes
 Only listings made available through Spotter's public gym directory are intended to appear to general visitors.
+Real gym listings require an approved application and an active verified Better or Best plan. Fictional sample listings may remain visible for demonstration and should not be understood as real businesses.
 ### 6.2 Public Trainer Profiles
 Trainer profiles may become publicly visible after approval and activation.
 Public information may include:
@@ -242,6 +234,7 @@ Payment references
 Checkout session identifiers
 Subscription administration records
 Gym partnership inquiry details
+Gym application contact information
 Internal administrative notes and review records
 Raw visitor analytics identifiers
 Some information may be shared with specific users when necessary to provide a requested feature, such as sharing a trainer's private contact information with a gym-goer after an accepted connection.
@@ -261,10 +254,9 @@ Private trainer contact information and availability with an eligible gym-goer a
 Authorized Spotter administrators may access information necessary to perform administrative functions, including:
 Account information
 Trainer applications
-Gym partnership inquiries
+Gym partnership inquiries and application records
 Business plan payment references
 Subscription records
-Gym partner assignments
 Other operational records
 Administrative access is intended to be limited to authorized personnel and legitimate platform purposes.
 ### 7.3 With Third-Party Service Providers
@@ -309,7 +301,7 @@ Examples include:
 Account information while an account remains active and as needed after account closure.
 Trainer profiles while the trainer account and listing remain active or as required for administrative records.
 Connection and session request records for platform operation and dispute resolution.
-Gym partnership inquiries for review, onboarding, and administrative record-keeping.
+Gym partnership inquiries and application records for review, onboarding, and administrative record-keeping.
 Payment and subscription records for transaction verification and applicable accounting or legal requirements.
 Security and analytics records for operational and platform-improvement purposes.
 When personal information is no longer necessary, Spotter will take appropriate steps to delete, anonymize, or securely dispose of it, subject to applicable legal obligations and legitimate retention requirements.
