@@ -109,7 +109,7 @@ async function sendInquiryEmails(messages, logger) {
 const inquiryStatusCopy = {
   pending: { subject: 'We received your Spotter gym inquiry', message: 'Your gym inquiry has been received. Our team will review it and contact you with updates.' },
   under_review: { subject: 'Your Spotter gym inquiry is under review', message: 'Our team has started reviewing your gym inquiry. We will contact you when there is another update.' },
-  onboarding_invited: { subject: 'Next step for your Spotter gym inquiry', message: 'We would like to move forward with your gym partnership. Our team has sent you a separate Google Form to collect the details for your gym profile. After we receive and review your submission, our admin team will create and publish your profile. This does not mean your profile is already published.' },
+  onboarding_invited: { subject: 'Next step for your Spotter gym inquiry', message: 'We would like to move forward with your gym partnership. Our team has sent you a separate Google Form to collect the details for your gym profile. After you submit it, our admin team will prepare your profile and let you know when it is published.' },
   details_received: { subject: 'Spotter received your gym details', message: 'We have received the details for your gym profile. Our admin team will review the information and prepare your listing. We will contact you if anything needs clarification.' },
   profile_setup: { subject: 'Your Spotter gym profile is being prepared', message: 'Our admin team is preparing your gym profile from the information you submitted. We will let you know when it is published.' },
   published: { subject: 'Your gym profile is live on Spotter', message: 'Your gym profile has been published and is now available to gym-goers. You can contact Spotter if you need to request a profile change.' },
@@ -469,6 +469,15 @@ function mapDatabaseError(error) {
   if (message.includes('An active Better or Best payment is required before approving')) {
     return new RequestError(409, 'PLAN_REQUIRED', 'Verify an active Better or Best payment before approving this coach profile.');
   }
+  if (message.includes('A gym inquiry with completed form details is required')) {
+    return new RequestError(409, 'FORM_DETAILS_REQUIRED', 'Mark the external form details received before creating this profile.');
+  }
+  if (message.includes('Gym not found')) {
+    return new RequestError(404, 'GYM_NOT_FOUND', 'No gym profile was found.');
+  }
+  if (message.includes('duplicate key value') && message.toLocaleLowerCase().includes('gyms_')) {
+    return new RequestError(409, 'GYM_PROFILE_EXISTS', 'A profile already exists for this gym inquiry.');
+  }
   if (message.includes('A verified, active gym application and payment are required')) {
     return new RequestError(409, 'PLAN_REQUIRED', 'Verify an active Better or Best gym payment before publishing this profile.');
   }
@@ -811,7 +820,7 @@ export function createApp({ logger = console } = {}) {
       const pageSize = 500;
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await client.from('gyms')
-          .select(`${GYM_SELECT},published,application_id`)
+          .select(`${GYM_SELECT},published,application_id,inquiry_id`)
           .order('sort_order')
           .order('id')
           .range(offset, offset + pageSize - 1);
@@ -823,6 +832,7 @@ export function createApp({ logger = console } = {}) {
         ...serializeGym(gym),
         published: gym.published,
         applicationId: gym.application_id,
+        inquiryId: gym.inquiry_id,
       })) });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not list admin gym profiles');
@@ -933,7 +943,14 @@ export function createApp({ logger = console } = {}) {
     try {
       if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
       const body = request.body || {};
-      if (!validUuid(body.applicationId)) throw new RequestError(400, 'INVALID_APPLICATION_ID', 'Choose a verified gym application.');
+      if (!validUuid(body.inquiryId)) throw new RequestError(400, 'INVALID_INQUIRY_ID', 'Choose an inquiry with the external form details received.');
+      const { data: inquiry, error: inquiryLookupError } = await adminSupabase()
+        .from('gym_partner_inquiries')
+        .select('id,gym_name,contact_name,email,status')
+        .eq('id', body.inquiryId)
+        .maybeSingle();
+      if (inquiryLookupError) throw inquiryLookupError;
+      if (!inquiry) throw new RequestError(404, 'INQUIRY_NOT_FOUND', 'No gym inquiry was found.');
       const id = validateString(body.id, 'Listing ID', 120);
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
         throw new RequestError(400, 'INVALID_INPUT', 'Listing ID must use lowercase letters, numbers, and hyphens.');
@@ -953,12 +970,66 @@ export function createApp({ logger = console } = {}) {
         p_contact_url: contactUrl,
         p_equipment: validateGymList(body.equipment, 'Equipment'),
         p_amenities: validateGymList(body.amenities, 'Amenities'),
-        p_application_id: body.applicationId,
+        p_inquiry_id: body.inquiryId,
       });
       if (error) throw mapDatabaseError(error);
-      response.status(201).json({ data: { id: data, published: true } });
+      const emailDelivery = inquiry.status === 'profile_setup'
+        ? { owner: false, alreadyNotified: true }
+        : await sendInquiryEmails([{
+          label: 'owner', to: inquiry.email, subject: inquiryStatusCopy.profile_setup.subject,
+          text: `Hello ${inquiry.contact_name},\n\n${inquiryStatusCopy.profile_setup.message}\n\nGym: ${inquiry.gym_name}\nReference: ${inquiry.id}\n\nSpotter`,
+        }], logger);
+      response.status(201).json({ data: { id: data, published: false, emailDelivery } });
     } catch (error) {
       sendSupabaseError(error, response, logger, 'Could not create gym listing');
+    }
+  });
+
+  app.patch(`${API_PREFIX}/admin/gyms/:id/published`, async (request, response) => {
+    try {
+      if (request.profile.role !== 'admin') throw new RequestError(403, 'ROLE_REQUIRED', 'Admin account required.');
+      const id = validateString(request.params.id, 'Listing ID', 120);
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+        throw new RequestError(400, 'INVALID_INPUT', 'Listing ID must use lowercase letters, numbers, and hyphens.');
+      }
+      if (typeof request.body?.published !== 'boolean') {
+        throw new RequestError(400, 'INVALID_INPUT', 'Choose whether the gym profile should be published.');
+      }
+      const client = adminSupabase();
+      const { data: gym, error: gymError } = await client.from('gyms')
+        .select('id,name,inquiry_id,application_id,published').eq('id', id).maybeSingle();
+      if (gymError) throw gymError;
+      if (!gym) throw new RequestError(404, 'GYM_NOT_FOUND', 'No gym profile was found.');
+      const { data: previouslyPublished, error } = await request.db.rpc('admin_set_gym_published', {
+        p_gym_id: id,
+        p_published: request.body.published,
+      });
+      if (error) throw mapDatabaseError(error);
+
+      let emailDelivery = { owner: false };
+      if (request.body.published && !previouslyPublished) {
+        let owner;
+        if (gym.inquiry_id) {
+          const { data, error: inquiryError } = await client.from('gym_partner_inquiries')
+            .select('id,gym_name,contact_name,email').eq('id', gym.inquiry_id).maybeSingle();
+          if (inquiryError) logger.error?.(`Gym "${id}" published but owner details could not be loaded: ${inquiryError.message}`);
+          owner = data;
+        } else if (gym.application_id) {
+          const { data, error: applicationError } = await client.from('gym_applications')
+            .select('gym_name,contact_name,email').eq('id', gym.application_id).maybeSingle();
+          if (applicationError) logger.error?.(`Gym "${id}" published but owner details could not be loaded: ${applicationError.message}`);
+          owner = data;
+        }
+        if (owner) {
+          emailDelivery = await sendInquiryEmails([{
+            label: 'owner', to: owner.email, subject: inquiryStatusCopy.published.subject,
+            text: `Hello ${owner.contact_name},\n\n${inquiryStatusCopy.published.message}\n\nGym: ${owner.gym_name || gym.name}\nReference: ${gym.id}\n\nSpotter`,
+          }], logger);
+        }
+      }
+      response.json({ data: { id, published: request.body.published, emailDelivery } });
+    } catch (error) {
+      sendSupabaseError(error, response, logger, 'Could not update gym publication');
     }
   });
 

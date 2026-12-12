@@ -105,7 +105,7 @@ Trainers are responsible for the services they independently offer and provide.
 Spotter does not independently guarantee a trainer's qualifications, credentials, professional competence, or suitability for a particular individual.
 
 ### 4.3 Gym Owners and Representatives
-Gym owners and authorized representatives may browse gym listings and submit free partnership inquiries without creating a Spotter account. A gym inquiry is not an application for automatic publication. A real gym profile is created and managed by Spotter administrators after the required external application has been completed and a Better or Best business-plan payment has been verified.
+Gym owners and authorized representatives may browse gym listings and submit free partnership inquiries without creating a Spotter account. A gym inquiry is not an application for automatic publication. After the owner completes the external form, Spotter administrators prepare a private profile draft and publish it when ready. Gym listings do not require a paid plan.
 
 Applicants are responsible for providing accurate information and having authority to submit information and content on behalf of the gym. They must have the necessary rights to any photographs, descriptions, and other materials supplied for a listing.
 
@@ -117,7 +117,7 @@ Administrative functions may include:
 - Reviewing trainer applications.
 - Approving or rejecting trainer profiles.
 - Reviewing gym partnership inquiries.
-- Recording gym applications and verifying business-plan payments.
+- Managing gym profile drafts and publication.
 - Creating and publishing gym listings.
 - Reviewing business plan payment submissions.
 - Managing subscriptions and administrative records.
@@ -170,7 +170,7 @@ Approval by Spotter should not be interpreted as a guarantee of professional qua
 ## 7. Gym Listings and Partnership Inquiries
 Gym owners or representatives may submit a free partnership inquiry through Spotter without an account. Submitting an inquiry does not itself constitute the external application, establish a partnership, or guarantee a listing. Spotter may contact the applicant and direct them to an externally managed application, such as a Google Form. That form is operated separately and may have its own terms and privacy notice.
 
-Spotter administrators manually record completed applications and payment references. A real gym profile may be created and published only after the application is approved and payment for an active Better or Best plan is verified. Free gym browsing and inquiries do not require a paid plan. Fictional sample listings may be displayed for demonstration and are not real partner gyms.
+Spotter administrators review gym inquiries, direct owners to an externally managed form, and use the completed details to create a private profile draft. An administrator must publish the profile before it appears in the app. Spotter emails the owner when profile setup starts and when the listing is published. Gym listings are free. Fictional sample listings may be displayed for demonstration and are not real partner gyms.
 
 Spotter may modify, restrict, suspend, or remove listings that contain inaccurate, outdated, unauthorized, or misleading information.
 
@@ -229,19 +229,19 @@ The current application configuration identifies a one-time Premium checkout pri
 The applicable price, duration, and features should be confirmed through the checkout interface before purchase.
 
 ### 10.2 Business Plans
-Spotter may offer paid business plans for eligible trainers and gym listings.
+Spotter may offer paid business plans for eligible trainers. Gym listings do not require a paid plan.
 
 The current application configuration identifies the following business plan tiers:
 
-- Good: free for a trainer's private draft profile; it does not provide public listing. Gym owners may browse and inquire for free, but Good is not a gym listing plan.
+- Good: free for a trainer's private draft profile; it does not provide public listing.
 - Better: ₱1,500 per month.
 - Best: ₱2,500 per month.
-Business-plan payments are handled outside Spotter and may be recorded with a payment reference for manual administrator verification. Plan benefits and payment instructions will be provided during the applicable application process.
+Coach business-plan payments are handled outside Spotter and may be recorded with a payment reference for manual administrator verification. Plan benefits and payment instructions will be provided during the coach application process.
 
 ### 10.3 Payment Processing
 Gym-goer Premium checkout is processed through PayMongo-hosted checkout.
 
-Business-plan payment verification is performed manually by Spotter administrators using payment details submitted through the external onboarding process.
+Coach business-plan payment verification is performed manually by Spotter administrators using payment details submitted through the external onboarding process.
 
 Users agree to provide accurate payment information and follow the applicable payment instructions.
 

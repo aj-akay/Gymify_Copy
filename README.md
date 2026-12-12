@@ -53,10 +53,10 @@ To return to real services, remove the flag or set it to `false` and restart Vit
    Apply [the trainer avatar storage migration](./supabase/migrations/20261117000000_trainer_avatar_storage.sql) to enable profile photo uploads.
 3. To enable Premium payments, also run [`supabase/migrations/20261118000000_paymongo_premium_checkout.sql`](./supabase/migrations/20261118000000_paymongo_premium_checkout.sql).
 4. Run [`supabase/migrations/20261119000000_gym_inquiry_review_status.sql`](./supabase/migrations/20261119000000_gym_inquiry_review_status.sql) to enable the `under_review` status for gym-owner inquiries.
-5. Apply the remaining migrations in timestamp order, including [`supabase/migrations/20261213000000_paid_business_listings.sql`](./supabase/migrations/20261213000000_paid_business_listings.sql), to require verified paid plans for real coach and gym listings and add manual gym application review.
+5. Apply the remaining migrations in timestamp order, including [`supabase/migrations/20261213000000_paid_business_listings.sql`](./supabase/migrations/20261213000000_paid_business_listings.sql) and [`supabase/migrations/20261214000000_simplified_gym_listing_workflow.sql`](./supabase/migrations/20261214000000_simplified_gym_listing_workflow.sql). Coach listings require verified paid plans; gym listings use the free inquiry, draft, and publish workflow.
 6. In **Authentication → URL Configuration**, set the Site URL to your production app and add the exact local and production callback URLs, including `/login` and `/reset-password`.
 7. Copy the project URL and public anon key to `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Put the project URL, anon key, and service-role key in the server environment as `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. The service-role key bypasses RLS; it must never use a `VITE_` variable or be exposed to a browser.
-8. Seeded gyms are fictional demo listings and remain visible for preview purposes. Do not represent them as real businesses. Real gym profiles must be created from a manually recorded application after Better/Best payment verification.
+8. Seeded gyms are fictional demo listings and remain visible for preview purposes. Do not represent them as real businesses. Real gym profiles are created from completed external forms, saved as private drafts, and shown in the app only after an admin publishes them.
 
 ## Set up PayMongo Premium
 
@@ -91,7 +91,7 @@ Vercel deploys the frontend and API together, but it does not create/configure t
 
 ## Approvals and launch operations
 
-- Free gym partnership inquiries are stored privately. Admins manage the inquiry and send the external Google Form themselves; there is no Google Forms integration. After receiving the completed form and payment details, manually record the gym application in **Admin → Gym profiles**. Only verified Better or Best plans can be used to build and publish a real gym listing. Gym owners do not need Spotter accounts.
+- Free gym partnership inquiries are stored privately. Admins respond by email and send the external Google Form themselves; there is no Google Forms integration. After the form is completed, mark its details received, create a private draft from **Admin → Gym profiles**, then publish it when ready. The owner is emailed when profile setup starts and when the listing is published. Gym owners do not need Spotter accounts or a paid plan.
 - To enable these emails, configure the server-only `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `ADMIN_NOTIFICATION_EMAIL` variables. Resend requires a sender address on a domain verified in Resend; the admin inbox can be a Gmail address. Email delivery is optional during local development, and the form will say when email is not configured. Never put these values in a `VITE_` variable.
 - Coaches can draft a profile for free on Good. Better (₱1,500/month) or Best (₱2,500/month) payment must be verified before an admin can approve and list the profile. A listing is hidden when its paid period expires.
 - Trainer approvals and gym partnership inquiries are managed in the admin dashboard at `/admin`. Its notification bar refreshes pending counts every minute while open; keep admin access tightly restricted.

@@ -22,24 +22,6 @@ const coachTiers = [
   },
 ];
 
-const gymTiers = [
-  {
-    name: 'Good', audience: 'Free · browse and inquire', price: '₱0', period: 'forever', action: 'inquiry',
-    description: 'Browse Spotter and ask about partnering with no account or fee.',
-    features: ['Browse gyms and coaches for free', 'Send a free gym partnership inquiry', 'No gym profile is built or listed on Good', 'Pay Better or Best to create and display a gym profile'],
-  },
-  {
-    name: 'Better', audience: 'For growing gyms', price: '₱1,500', period: 'per month', action: 'inquiry', featured: true,
-    description: 'A paid, admin-managed gym listing for local discovery.',
-    features: ['Gym profile built after payment verification', 'Public listing while the plan is active', 'Show facilities, rates, services, and hours', 'Profile performance and engagement analytics'],
-  },
-  {
-    name: 'Best', audience: 'For established gyms', price: '₱2,500', period: 'per month', action: 'inquiry',
-    description: 'More room to showcase your gym and stand out.',
-    features: ['Everything in Better', 'Premium featured placement', 'Expanded profile showcases', 'Advanced profile analytics and promotional visibility'],
-  },
-];
-
 function GcashDialog({ tier, user, onClose, onSubmit, busy, error, canSubmit }) {
   if (!tier) return null;
   const qrImage = import.meta.env.VITE_GCASH_QR_IMAGE || '/gcash-qr.png';
@@ -137,38 +119,40 @@ export default function Plans() {
     finally { setBusy(''); }
   }
 
-  const visibleTiers = audience === 'coach' ? coachTiers : gymTiers;
-
   return <div className="container discovery-page support-page plan-selection">
-    <header className="discovery-heading"><span className="business-plan-eyebrow">Spotter FOR FITNESS BUSINESSES</span><h1>Plans for coaches and gyms</h1><p>Gym-goers browse Spotter for free. Coaches and gym owners have separate paths to public business listings.</p></header>
+    <header className="discovery-heading"><span className="business-plan-eyebrow">Spotter FOR FITNESS BUSINESSES</span><h1>Coach plans and gym listings</h1><p>Gym-goers browse Spotter for free. Coaches can choose a plan; gym listings are managed by Spotter at no charge.</p></header>
     <aside className="profile-panel plan-audience-note">
       <strong>For gym-goers</strong>
-      <p>You can browse gyms and coaches with Spotter for free. Gym-goer Premium is optional and separate from coach and gym-owner plans.</p>
+      <p>You can browse gyms and coaches with Spotter for free. Gym-goer Premium is optional and separate from coach plans.</p>
     </aside>
     <div className="business-plan-audience-switch" role="group" aria-label="Choose business plan audience">
       <button type="button" className={audience === 'coach' ? 'active' : ''} aria-pressed={audience === 'coach'} onClick={() => setAudience('coach')}>Coach plans</button>
-      <button type="button" className={audience === 'gym' ? 'active' : ''} aria-pressed={audience === 'gym'} onClick={() => setAudience('gym')}>Gym Owner plans</button>
+      <button type="button" className={audience === 'gym' ? 'active' : ''} aria-pressed={audience === 'gym'} onClick={() => setAudience('gym')}>Gym listing info</button>
     </div>
     <p className="plan-audience-description">{audience === 'coach'
       ? 'Coaches can create a private profile for free. A Better or Best plan must be verified and the profile approved before it is listed.'
-      : 'Gym owners can browse and send inquiries for free without an account. A paid Better or Best plan is required before Spotter builds and publishes a gym profile.'}</p>
-    <div className="business-plan-grid">{visibleTiers.map((tier) => <BusinessPlanCard key={tier.name} tier={tier} onChoose={setSelectedTier} />)}</div>
+      : 'Gym owners do not need a Spotter account or paid plan. Send a free inquiry; Spotter will contact you, provide the external form, and prepare your listing after it is completed.'}</p>
+    {audience === 'coach'
+      ? <div className="business-plan-grid">{coachTiers.map((tier) => <BusinessPlanCard key={tier.name} tier={tier} onChoose={setSelectedTier} />)}</div>
+      : <section className="profile-panel plan-audience-note"><strong>How a gym listing works</strong><p>1. Send an inquiry. 2. Spotter responds by email and provides the external Google Form. 3. After the form is completed, Spotter prepares a private profile draft. 4. Spotter publishes the profile and emails you when it is live.</p><Link className="button button-secondary" to="/partners#partner-inquiry">Send a free gym inquiry</Link></section>}
     {user?.role === 'trainer' && <section className="profile-panel business-plan-status"><h2>Your business plan</h2>
       <p>{businessPlan?.plan?.tier ? `${businessPlan.plan.tier} is active through ${new Date(businessPlan.plan.current_period_end).toLocaleDateString('en-PH')}.${businessPlan.plan.cancel_at_period_end ? ' Cancellation is scheduled; access remains active until then.' : ''}` : 'Good · Free plan'}</p>
       {businessPlan?.latestRequest && <p>Latest payment request: <strong>{businessPlan.latestRequest.tier}</strong> · <span className={`support-chip status-${businessPlan.latestRequest.status}`}>{businessPlan.latestRequest.status}</span>{businessPlan.latestRequest.status === 'pending' && ' — awaiting admin review'}</p>}
     </section>}
-    <p className="business-plan-arpu"><strong>Better is ₱1,500 per month</strong> — our main plan for growing gyms and coaches.</p>
+    {audience === 'coach'
+      ? <p className="business-plan-arpu"><strong>Better is ₱1,500 per month</strong> — our main plan for growing coaches.</p>
+      : <p className="business-plan-arpu"><strong>Gym listings are free.</strong> There is no gym-owner subscription or listing payment.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="form-success" role="status">{notice}</p>}
     {user && user.role === 'gym_goer' && <section className="consumer-plan-panel">
-      <div><h2>Optional gym-goer Premium</h2><p>Your gym-goer account can stay on the free plan. Premium is a separate, optional upgrade from the business tiers above.</p></div>
+      <div><h2>Optional gym-goer Premium</h2><p>Your gym-goer account can stay on the free plan. Premium is separate from coach plans and gym listings.</p></div>
       <div className="consumer-plan-status"><strong>{premium ? 'Premium · ₱175 / 30 days' : 'Free · ₱0'}</strong>{premium && subscription.current_period_end && <span>Access through {new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }).format(new Date(subscription.current_period_end))}</span>}</div>
       {checkoutStatus === 'success' && <p role="status">{premium ? 'Premium is active. Refresh your plan to see any extension from this payment.' : 'PayMongo is confirming your payment. Premium starts after confirmation.'}</p>}
       {checkoutStatus === 'cancelled' && <p role="status">You returned from a cancelled checkout.</p>}
       <div className="consumer-plan-actions"><button type="button" className="button button-secondary" onClick={refreshPlan} disabled={Boolean(busy) || demo}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh plan status'}</button>{!premium && <button type="button" className="button" onClick={openBilling} disabled={Boolean(busy) || demo}>{busy === 'checkout' ? 'Opening secure checkout…' : 'Get Premium · ₱175'}</button>}</div>
       {demo && import.meta.env.DEV && <small>Development demo · Payments are disabled.</small>}
     </section>}
-    <p className="support-footnote">Monthly business plans are for gym owners and fitness coaches. Gym memberships and coaching fees are arranged directly between businesses and their customers.</p>
+    <p className="support-footnote">Monthly business plans are for coaches. Gym listings are managed by Spotter at no charge; gym memberships and coaching fees are arranged directly between businesses and their customers.</p>
     <GcashDialog tier={selectedTier} user={user} onClose={() => setSelectedTier(null)} onSubmit={submitBusinessPayment} busy={paymentBusy} error={error}
       canSubmit={!demo && user?.role === 'trainer'} />
   </div>;

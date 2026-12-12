@@ -23,7 +23,7 @@ Gym-goers: Individuals who create accounts to discover gyms, browse trainer prof
 Trainers or Coaches: Individuals who register to create professional profiles, provide fitness-related services, and receive connection or session requests.
 Gym Owners or Representatives: Individuals who browse gym listings, submit free partnership inquiries, or provide information for an externally managed gym application.
 Website Visitors: Individuals who browse publicly accessible gym and trainer listings without necessarily creating an account.
-Spotter Administrators: Authorized personnel who manage platform operations, account approvals, inquiries, gym applications, payment verification, subscriptions, and other administrative activities.
+Spotter Administrators: Authorized personnel who manage platform operations, account approvals, inquiries, gym profiles, coach plan payment verification, subscriptions, and other administrative activities.
 This Policy applies to information processed through Spotter's application and related services. Separate privacy notices may apply to third-party services or external forms used in connection with Spotter.
 ## 4. Personal Information We Collect
 The information Spotter collects depends on how you use the platform and which features you access.
@@ -87,15 +87,13 @@ Spotter uses this information to respond to the inquiry and communicate about th
 Inquiry records may also contain internal administrative information, including inquiry identifiers, review status, and timestamps.
 External Gym Onboarding Form: Spotter administrators may direct applicants to an externally managed form, such as a Google Form. Spotter does not integrate with or automatically import responses from that form. Information collected by the form operator is subject to the form's own privacy notice and practices.
 ### 4.5 Information Used for Gym Applications and Listings
-After an applicant completes the external process, Spotter administrators may manually record application information and gym details, including:
+After an applicant completes the external process, Spotter administrators may use the inquiry and submitted form details to prepare a gym listing, including:
 Gym name
 Applicant or contact name
 Contact email address and phone number
-Application and review status
-Plan tier, subscription period, and payment verification status
-Payment reference information provided for manual verification
+Inquiry and profile setup status
 Gym profile details and content supplied for the listing
-Authorized administrators use application and payment information for review and listing administration. Approved gym profile details may become publicly accessible.
+Authorized administrators use these details to create a private profile draft and publish it when ready. Published gym profile details may become publicly accessible. Gym listings do not require a paid plan.
 ### 4.6 Payment and Subscription Information
 Spotter processes payment-related information when users purchase subscriptions or business plans.
 For gym-goer Premium subscriptions, Spotter uses PayMongo-hosted checkout. The application stores payment-related references and records, including:
@@ -106,7 +104,7 @@ Creation timestamp
 Payment timestamp, when applicable
 PayMongo handles payment method details through its hosted checkout process.
 Spotter's inspected application code does not store card numbers, card security codes, GCash PINs, or complete payment credentials in its application database.
-For business-plan applications, Spotter may store payment reference details manually entered by an administrator from the external application process. Authorized administrators use these details to verify payment and process the requested plan. Spotter does not integrate with the external application form or payment provider for these business-plan submissions.
+For coach business-plan applications, Spotter may store payment references submitted for manual review and subscription records. Gym owners do not submit payment references for a Spotter listing. Spotter does not integrate with the external gym application form or coach payment provider for these submissions.
 Spotter may also maintain subscription information such as:
 Subscription tier
 Subscription status
@@ -160,13 +158,12 @@ Facilitate coordination of proposed training sessions.
 ### 5.4 Gym Inquiry, Application, and Listing Management
 Receive and respond to free gym partnership inquiries.
 Coordinate applications managed through an external form.
-Manually record and review gym application and payment information.
-Create and publish eligible gym listings.
-Maintain administrative records of applications and listing eligibility.
+Prepare private gym profile drafts and publish completed listings.
+Maintain administrative records of inquiries and listing status.
 ### 5.5 Subscription and Payment Processing
 Initiate payment checkout sessions.
 Record payment references and transaction statuses.
-Verify business plan payment submissions.
+Verify coach business-plan payment submissions.
 Activate eligible subscription features.
 Maintain subscription records.
 Process payment-related notifications and webhook events.
@@ -174,8 +171,8 @@ Process payment-related notifications and webhook events.
 Review trainer applications.
 Approve or reject trainer profiles.
 Review gym partnership inquiries.
-Review business plan payment submissions.
-Manage gym applications and payment verification.
+Review coach business-plan payment submissions.
+Manage gym inquiries and profile publication.
 Manage subscriptions and account-related administrative records.
 Maintain the operational integrity of Spotter.
 ### 5.7 Analytics and Service Improvement

@@ -32,7 +32,7 @@ let inquiries = [{
 }];
 let gymApplications = [];
 let nextGymApplicationId = 1;
-let demoGymProfiles = demoGyms.map((gym) => ({ ...gym, published: true, applicationId: null }));
+let demoGymProfiles = demoGyms.map((gym) => ({ ...gym, published: true, applicationId: null, inquiryId: null }));
 
 const ok = (data) => Response.json({ data });
 const forbidden = () => Response.json({ error: { code: 'ROLE_REQUIRED', message: 'This preview requires the matching account role.' } }, { status: 403 });
@@ -95,15 +95,33 @@ export function demoSupportResponse(path, method, body, role) {
     }
     if (method === 'POST' && path === '/admin/gyms') {
       const values = JSON.parse(body || '{}');
-      const application = gymApplications.find((item) => item.id === values.applicationId);
-      if (application?.application_status !== 'approved' || !application.subscription) {
-        return invalid('Verify an active gym plan before creating the profile.');
+      const inquiry = inquiries.find((item) => item.id === values.inquiryId);
+      if (!inquiry || !['details_received', 'profile_setup'].includes(inquiry.status)
+        || demoGymProfiles.some((item) => item.inquiryId === inquiry.id)) {
+        return invalid('Mark the external form details received before creating the profile.');
       }
-      application.gym_id = values.id;
+      inquiry.status = 'profile_setup';
+      inquiry.reviewed_at = new Date().toISOString();
       demoGymProfiles = [...demoGymProfiles, {
-        ...values, sample: false, published: true, applicationId: application.id,
+        ...values, sample: false, published: false, applicationId: null, inquiryId: inquiry.id,
       }];
-      return ok({ id: values.id, published: true });
+      return ok({ id: values.id, published: false, emailDelivery: { owner: false } });
+    }
+    if (method === 'PATCH' && path.startsWith('/admin/gyms/') && path.endsWith('/published')) {
+      const profileId = path.split('/').at(-2);
+      const profile = demoGymProfiles.find((item) => item.id === profileId);
+      if (!profile || profile.sample) return invalid('This demo gym profile cannot be changed.');
+      const { published } = JSON.parse(body || '{}');
+      if (typeof published !== 'boolean') return invalid('Choose whether the profile should be published.');
+      profile.published = published;
+      if (published) {
+        const inquiry = inquiries.find((item) => item.id === profile.inquiryId);
+        if (inquiry) {
+          inquiry.status = 'published';
+          inquiry.reviewed_at = new Date().toISOString();
+        }
+      }
+      return ok({ id: profileId, published, emailDelivery: { owner: false } });
     }
     if (method === 'PATCH') {
       const [, , resource, id] = path.split('/');
@@ -112,7 +130,7 @@ export function demoSupportResponse(path, method, body, role) {
         trainerReviews = trainerReviews.map((item) => item.user_id === id ? { ...item, verification_status: status, updated_at: new Date().toISOString() } : item);
         return ok({});
       }
-      if (resource === 'partnership-inquiries' && inquiries.some((item) => item.id === id) && ['under_review', 'approved', 'declined'].includes(status)) {
+      if (resource === 'partnership-inquiries' && inquiries.some((item) => item.id === id) && ['under_review', 'onboarding_invited', 'details_received', 'profile_setup', 'published', 'declined', 'closed', 'approved'].includes(status)) {
         inquiries = inquiries.map((item) => item.id === id ? { ...item, status, reviewed_at: new Date().toISOString() } : item);
         return ok({ emailDelivery: { owner: false } });
       }

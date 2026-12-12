@@ -46,6 +46,7 @@ test('admin routes reject missing bearer tokens', async () => {
     ['/admin/gym-applications/example/plan-requests', 'POST'],
     ['/admin/gym-plan-requests/example', 'PATCH'],
     ['/admin/gyms', 'POST'],
+    ['/admin/gyms/example/published', 'PATCH'],
   ];
   for (const [path, method] of routes) {
     const response = await fetch(apiUrl(path), { method });

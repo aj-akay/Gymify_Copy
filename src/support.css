@@ -431,8 +431,10 @@
 .admin-gym-create-entry-actions select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--surface-soft); font: 12px Inter, sans-serif; }
 .admin-gym-create-ready { color: var(--muted); font-size: 12px; }
 .admin-gym-create-ready strong { color: var(--text); }
-.admin-gym-create-entry-empty, .admin-gym-create-entry-form { grid-column: 1 / -1; }
+.admin-gym-create-entry-empty, .admin-gym-create-entry-form, .admin-gym-create-entry-notice { grid-column: 1 / -1; }
 .admin-gym-create-entry-empty { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.admin-gym-create-entry-notice { margin: 0; font-size: 12px; line-height: 1.5; }
+.admin-gym-create-entry-notice:not(.form-error) { color: var(--accent); }
 .admin-gym-list-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; }
 .admin-gym-list-heading h2, .admin-gym-list-heading p { margin: 0; }
 .admin-gym-list-heading h2 { font-size: 20px; letter-spacing: -.02em; }

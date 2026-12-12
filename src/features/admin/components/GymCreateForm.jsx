@@ -34,13 +34,13 @@ function valuesForGym(gym) {
   };
 }
 
-export default function GymCreateForm({ gym, application, onCreated, onUpdated, onCancel }) {
+export default function GymCreateForm({ gym, inquiry, onCreated, onUpdated, onCancel }) {
   const isEditing = Boolean(gym);
-  const [values, setValues] = useState(() => gym ? valuesForGym(gym) : application ? {
+  const [values, setValues] = useState(() => gym ? valuesForGym(gym) : inquiry ? {
     ...initialValues,
-    id: slugify(application.gym_name),
-    name: application.gym_name || '',
-    area: application.location || '',
+    id: slugify(inquiry.gym_name),
+    name: inquiry.gym_name || '',
+    area: inquiry.location || '',
   } : initialValues);
   const [slugEdited, setSlugEdited] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -87,8 +87,8 @@ export default function GymCreateForm({ gym, application, onCreated, onUpdated, 
     setBusy(true); setError(''); setSavedId('');
     let uploadedPath = '';
     try {
-      if (!isEditing && !application?.id) throw new Error('Choose a verified gym application before creating a real listing.');
-      if (!isEditing && !imageFile) throw new Error('Choose a gym photo before publishing the profile.');
+      if (!isEditing && !inquiry?.id) throw new Error('Choose a gym inquiry that has received its external form details.');
+      if (!isEditing && !imageFile) throw new Error('Choose a gym photo before saving the draft.');
       if (!supabase) throw new Error('Photo uploads are temporarily unavailable.');
       let image = gym?.image || '';
       if (imageFile) {
@@ -104,7 +104,7 @@ export default function GymCreateForm({ gym, application, onCreated, onUpdated, 
       const result = await memberRequest(isEditing ? `/admin/gyms/${encodeURIComponent(gym.id)}` : '/admin/gyms', { method: isEditing ? 'PUT' : 'POST', body: {
         ...values,
         image,
-        ...(application?.id ? { applicationId: application.id } : {}),
+        ...(inquiry?.id ? { inquiryId: inquiry.id } : {}),
         monthly: Number(values.monthly),
         day: Number(values.day),
         equipment: splitList(values.equipment),
@@ -118,7 +118,7 @@ export default function GymCreateForm({ gym, application, onCreated, onUpdated, 
         setSlugEdited(false);
         setImageFile(null);
         setImageError('');
-        onCreated?.();
+        onCreated?.(result);
       }
       uploadedPath = '';
     } catch (requestError) {
@@ -130,10 +130,10 @@ export default function GymCreateForm({ gym, application, onCreated, onUpdated, 
   }
 
   return <section className="admin-gym-create" aria-labelledby="admin-gym-create-title">
-    <div className="admin-section-heading"><div><h2 id="admin-gym-create-title">{isEditing ? `Edit ${gym.name}` : `Build a paid profile for ${application?.gym_name || 'gym application'}`}</h2>
-      <p>{isEditing ? 'Update listing details. Leave the photo unchanged unless you select a replacement.' : 'Complete the listing details from the external Google Form. The server verifies the active Better or Best payment before publishing.'}</p></div></div>
+    <div className="admin-section-heading"><div><h2 id="admin-gym-create-title">{isEditing ? `Edit ${gym.name}` : `Create a profile for ${inquiry?.gym_name || 'gym inquiry'}`}</h2>
+      <p>{isEditing ? 'Update listing details. Leave the photo unchanged unless you select a replacement.' : 'Use the completed external form to prepare this profile. It stays private until you publish it.'}</p></div></div>
     {savedId && <div className="form-success admin-gym-created" role="status"><Check size={18} aria-hidden="true" />
-      <span>{isEditing ? 'Gym profile updated.' : 'Gym profile created and published.'}</span><Link to={`/gyms/${savedId}`}>View listing</Link></div>}
+      <span>{isEditing ? 'Gym profile updated.' : 'Draft profile saved. Publish it when it is ready.'}</span>{gym?.published && <Link to={`/gyms/${savedId}`}>View listing</Link>}</div>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <form className="form-panel stack-form admin-gym-form" onSubmit={submit} aria-busy={busy}>
       <div className="form-grid">
@@ -155,7 +155,7 @@ export default function GymCreateForm({ gym, application, onCreated, onUpdated, 
         <span className="admin-gym-photo-label">Main gym photo</span>
         <div className="admin-gym-photo-picker">
           {imagePreview || gym?.image ? <img src={imagePreview || gym.image} alt={imagePreview ? 'Selected gym photo preview' : `${gym.name} profile photo`} /> : <span className="admin-gym-photo-placeholder"><Camera size={22} aria-hidden="true" /></span>}
-          <div><label className="admin-gym-photo-button">{imageFile ? 'Choose a different photo' : isEditing ? 'Replace photo' : 'Choose a photo'}<input required={!isEditing && !imageFile} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} /></label>
+          <div>          <label className="admin-gym-photo-button">{imageFile ? 'Choose a different photo' : isEditing ? 'Replace photo' : 'Choose a photo'}<input required={!isEditing && !imageFile} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} /></label>
             <small>JPG, PNG, or WebP · up to 5 MB. Spotter stores it securely and displays it on the public listing.</small></div>
         </div>
         {imageError && <p className="form-error" role="alert">{imageError}</p>}
@@ -164,8 +164,8 @@ export default function GymCreateForm({ gym, application, onCreated, onUpdated, 
       <label>Facilities or equipment <span className="optional">(comma-separated)</span><input placeholder="Free weights, squat racks, treadmills" value={values.equipment} onChange={(event) => update('equipment', event.target.value)} /></label>
       <label>Amenities <span className="optional">(comma-separated)</span><input placeholder="Showers, lockers, parking" value={values.amenities} onChange={(event) => update('amenities', event.target.value)} /></label>
       <div className="admin-gym-form-actions">
-        <button className="button admin-gym-submit" type="submit" disabled={busy}>{isEditing ? <Save size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}{busy ? isEditing ? 'Saving changes…' : 'Creating profile…' : isEditing ? 'Save changes' : 'Create and publish gym profile'}</button>
-        {(isEditing || application) && <button className="button button-secondary" type="button" onClick={onCancel} disabled={busy}><X size={16} aria-hidden="true" />Cancel</button>}
+        <button className="button admin-gym-submit" type="submit" disabled={busy}>{isEditing ? <Save size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}{busy ? isEditing ? 'Saving changes…' : 'Saving draft…' : isEditing ? 'Save changes' : 'Save draft profile'}</button>
+        {(isEditing || inquiry) && <button className="button button-secondary" type="button" onClick={onCancel} disabled={busy}><X size={16} aria-hidden="true" />Cancel</button>}
       </div>
     </form>
   </section>;

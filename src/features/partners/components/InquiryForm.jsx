@@ -41,7 +41,7 @@ export default function InquiryForm() {
   }
   return <section className="form-panel inquiry-form" id="partner-inquiry" aria-labelledby="inquiry-title">
     <h2 id="inquiry-title">Introduce your gym</h2>
-    <p>Share a few details for a free inquiry. This does not create a gym profile or paid partnership; a verified Better or Best payment is required before Spotter builds and publishes a listing. No account is needed.</p>
+    <p>Share a few details to begin. This inquiry does not create a profile. Spotter will contact you by email and provide the external form; after you complete it, our team will prepare and publish your profile at no charge. No account is needed.</p>
     {!inquiryApiEnabled && <p className="form-notice">Frontend preview: submission is not connected yet. You can fill out and check this form; nothing will be sent.</p>}
     <form className="stack-form" onSubmit={submit} aria-busy={busy}>
       <label className="inquiry-honeypot" aria-hidden="true">Leave this field empty<input name="website" tabIndex="-1" autoComplete="off" /></label>
