@@ -1,6 +1,6 @@
 # SPOTTER TERMS OF USE
-**Effective Date:** [Insert Date]
-**Last Updated:** [Insert Date]
+**Effective Date:** December 10, 2026
+**Last Updated:** December 12, 2026
 
 ## 1. Acceptance of Terms
 Welcome to Spotter.
@@ -447,10 +447,10 @@ Nothing in this section prevents users from exercising rights or remedies availa
 For questions, concerns, or reports regarding these Terms, please contact:
 
 **Spotter Support**
-[Insert organization or legal operator]
-[Insert business address]
+Bagumbayan Sur, Naga City
 gymify.web@gmail.com
-[Insert official website]
+https://spotter-steel-xi.vercel.app/
+Facebook: https://www.facebook.com/share/1DG2vLoiY1/
 
 For privacy-related matters, please refer to the contact details in the Spotter Privacy Policy.
 

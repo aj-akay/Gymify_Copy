@@ -1,6 +1,6 @@
 # SPOTTER PRIVACY POLICY
-Effective Date: [Insert Date]
-Last Updated: [Insert Date]
+Effective Date: December 10, 2026
+Last Updated: December 12, 2026
 ## 1. Introduction
 Welcome to Spotter.
 Spotter ("Spotter," "we," "our," or "us") is a digital platform designed to connect gym-goers, fitness trainers, and gym establishments. Through Spotter, users can discover gyms, explore trainer profiles, manage fitness-related connections, submit partnership inquiries, and access other platform features.
@@ -10,10 +10,11 @@ By accessing or using Spotter, you acknowledge that you have read this Privacy P
 ## 2. Who We Are
 For purposes of this Privacy Policy, Spotter is operated by:
 Personal Information Controller: [Insert registered legal name or responsible organization]
-Business or Organization Address: [Insert address]
+Business or Organization Address: Bagumbayan Sur, Naga City
 Privacy Contact / Data Protection Officer: [Insert name or designated office]
 Privacy Contact Email: gymify.web@gmail.com
-Website: [Insert official Spotter website]
+Website: https://spotter-steel-xi.vercel.app/
+Facebook: https://www.facebook.com/share/1DG2vLoiY1/
 The Personal Information Controller determines the purposes and means of processing personal information collected through Spotter.
 If you have questions, concerns, or requests regarding your personal information, you may contact us using the details above.
 ## 3. Scope of This Policy
@@ -377,10 +378,10 @@ Continued use of Spotter after an updated Policy takes effect will be subject to
 ## 17. Contact Us
 For questions, requests, complaints, or concerns regarding this Privacy Policy or the handling of your personal information, contact:
 Spotter Privacy Contact
-[Insert organization or legal operator]
-[Insert business address]
+Bagumbayan Sur, Naga City
 gymify.web@gmail.com
-[Insert official website]
+https://spotter-steel-xi.vercel.app/
+Facebook: https://www.facebook.com/share/1DG2vLoiY1/
 You may also contact the National Privacy Commission through its official channels:
 https://privacy.gov.ph/
 

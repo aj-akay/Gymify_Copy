@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Bookmark, ChevronLeft, ChevronRight, Dumbbell, Heart, House, Menu, CircleUserRound, X } from 'lucide-react';
+import { Bell, Bookmark, ChevronLeft, ChevronRight, Columns2, Compass, Dumbbell, Heart, House, Menu, CircleUserRound, User, X } from 'lucide-react';
 import { useAuth } from '../../features/auth/context/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import Brand from './Brand';
 
-const destinations = [
-  { path: '/', label: 'Home', Icon: House },
+const secondaryDestinations = [
   { path: '/saved', label: 'Saved Gyms', Icon: Bookmark },
   { path: '/trainers?tab=favorites', label: 'Coach Favorites', Icon: Heart },
   { path: '/plans', label: 'My Plans', Icon: Dumbbell },
+];
+const primaryDestinations = [
+  { path: '/', label: 'Explore', Icon: Compass },
+  { path: '/trainers', label: 'Coach', Icon: User },
+  { path: '/gyms', label: 'Gym', Icon: Dumbbell },
+  { path: '/compare', label: 'Compare', Icon: Columns2 },
 ];
 const roleDestinations = {
   trainer: [{ path: '/trainer/dashboard', label: 'Trainer Dashboard', Icon: Dumbbell }],
@@ -79,10 +84,7 @@ export default function Navbar({ children }) {
   }
 
   function renderDestination({ path, label, Icon }) {
-    const [pathname, query = ''] = path.split('?');
-    const requiredParams = new URLSearchParams(query);
-    const active = location.pathname === pathname
-      && [...requiredParams].every(([key, value]) => new URLSearchParams(location.search).get(key) === value);
+    const active = isDestinationActive(path);
     return <Link
       key={path}
       to={path}
@@ -94,6 +96,31 @@ export default function Navbar({ children }) {
     >
       <Icon size={19} aria-hidden="true" />
       <span>{label}</span>
+    </Link>;
+  }
+
+  function isDestinationActive(path) {
+    const [pathname, query = ''] = path.split('?');
+    const requiredParams = new URLSearchParams(query);
+    const matchesPath = pathname === '/'
+      ? location.pathname === '/'
+      : location.pathname === pathname || location.pathname.startsWith(`${pathname}/`);
+    const matchesQuery = [...requiredParams].every(([key, value]) => new URLSearchParams(location.search).get(key) === value);
+    const onCoachFavorites = pathname === '/trainers' && !query && location.pathname === '/trainers'
+      && new URLSearchParams(location.search).get('tab') === 'favorites';
+    return matchesPath && matchesQuery && !onCoachFavorites;
+  }
+
+  function renderMobileDestination({ path, label, Icon }) {
+    const active = isDestinationActive(path);
+    return <Link
+      key={path}
+      to={path}
+      aria-current={active ? 'page' : undefined}
+      className={`app-bottom-nav-link${active ? ' active' : ''}`}
+    >
+      <span className="app-bottom-nav-icon"><Icon size={23} strokeWidth={2} aria-hidden="true" /></span>
+      <span className="app-bottom-nav-label">{label}</span>
     </Link>;
   }
 
@@ -173,9 +200,13 @@ export default function Navbar({ children }) {
     </header>
     <aside className="app-sidebar" id="app-sidebar" aria-label="Primary navigation">
       <nav className="app-sidebar-nav" aria-label="Main navigation">
-        <div className="app-sidebar-group">
+        <div className="app-sidebar-group app-sidebar-primary-group">
           <span className="app-sidebar-group-label">Main</span>
-          {destinations.map(renderDestination)}
+          {primaryDestinations.map(renderDestination)}
+        </div>
+        <div className="app-sidebar-group">
+          <span className="app-sidebar-group-label">More</span>
+          {secondaryDestinations.map(renderDestination)}
         </div>
         {roleLinks.length > 0 && <div className="app-sidebar-group">
           <span className="app-sidebar-group-label">Workspace</span>
@@ -194,6 +225,9 @@ export default function Navbar({ children }) {
       </button>
     </aside>
     {mobileOpen && <button className="app-nav-overlay" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
+    <nav className="app-bottom-nav" aria-label="Mobile primary navigation">
+      {primaryDestinations.map(renderMobileDestination)}
+    </nav>
     <div className="app-content">
       {children}
     </div>
