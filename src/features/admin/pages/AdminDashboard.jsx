@@ -262,6 +262,16 @@ function AdminWorkspace({ initialSection, demo, user }) {
           <strong>{user?.name || 'Administrator'}</strong>
           <button type="button" onClick={signOutAdmin} aria-label="Sign out" title="Sign out"><LogOut size={17} aria-hidden="true" /></button>
         </div>
+        <button
+          className="admin-mobile-refresh-button"
+          type="button"
+          onClick={refreshNow}
+          disabled={refreshing || loading}
+          aria-label={refreshing ? 'Refreshing admin data' : 'Refresh admin data'}
+          title={refreshing ? 'Refreshing' : 'Refresh'}
+        >
+          <RefreshCw size={17} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />
+        </button>
       </div>
       <div className="admin-sidebar-label">WORKSPACE</div>
       <nav className={`admin-sidebar-nav${mobileNavOpen ? ' is-open' : ''}`} id="admin-sidebar-nav" aria-label="Admin workspace">
@@ -287,11 +297,14 @@ function AdminWorkspace({ initialSection, demo, user }) {
           </button>
         </div>
         <div className="admin-mobile-header-controls">
-          <button type="button" onClick={goBack}>
-            <ArrowLeft size={16} aria-hidden="true" />Back
-          </button>
-          <button type="button" onClick={refreshNow} disabled={refreshing || loading} aria-label={refreshing ? 'Refreshing admin data' : 'Refresh admin data'}>
-            <RefreshCw size={16} className={refreshing ? 'is-spinning' : ''} aria-hidden="true" />Refresh
+          <button
+            className="admin-mobile-back-button"
+            type="button"
+            onClick={goBack}
+            aria-label={section === 'overview' ? 'Go back' : 'Back to overview'}
+            title={section === 'overview' ? 'Go back' : 'Back to overview'}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
           </button>
         </div>
         <div className="admin-topbar-info"><span>SPOTTER OPERATIONS</span><h1>{section === 'overview' ? 'Admin dashboard' : section === 'gyms' ? 'Gym profiles' : section === 'inquiries' ? 'Gym inquiries' : section === 'trainers' ? 'Coach approvals' : 'Plans & payments'}</h1>

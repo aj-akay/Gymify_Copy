@@ -285,14 +285,14 @@
 .admin-sidebar-nav { display: grid; gap: 5px; }
 .admin-sidebar-nav button { display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 0 12px; border: 1px solid transparent; border-radius: 9px; color: var(--muted); background: transparent; text-align: left; font: 600 13px Inter, sans-serif; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
 .admin-sidebar-nav button:hover { background: var(--page-bg); color: var(--text); }
-.admin-sidebar-nav button:focus-visible, .admin-sidebar-public-link:focus-visible, .admin-mobile-nav-toggle:focus-visible, .admin-sidebar-account button:focus-visible, .admin-back-button:focus-visible, .admin-topbar-actions button:focus-visible, .admin-queue-toolbar :focus-visible, .admin-queue-footer button:focus-visible, .admin-queue-sort:focus-visible, .admin-queue-action-cell button:focus-visible, .admin-summary-stat button:focus-visible, .admin-gym-toolbar :focus-visible, .admin-gym-list-state button:focus-visible, .admin-gym-profile-actions :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.admin-sidebar-nav button:focus-visible, .admin-sidebar-public-link:focus-visible, .admin-mobile-nav-toggle:focus-visible, .admin-mobile-refresh-button:focus-visible, .admin-mobile-back-button:focus-visible, .admin-sidebar-account button:focus-visible, .admin-back-button:focus-visible, .admin-topbar-actions button:focus-visible, .admin-queue-toolbar :focus-visible, .admin-queue-footer button:focus-visible, .admin-queue-sort:focus-visible, .admin-queue-action-cell button:focus-visible, .admin-summary-stat button:focus-visible, .admin-gym-toolbar :focus-visible, .admin-gym-list-state button:focus-visible, .admin-gym-profile-actions :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .admin-sidebar-nav button.active { border-color: var(--line); background: var(--surface-soft); color: var(--text); box-shadow: inset 3px 0 var(--accent); }
 .admin-sidebar-nav button svg { flex: none; color: var(--accent); }
 .admin-sidebar-nav button span { display: grid; min-width: 22px; height: 22px; place-items: center; margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--surface-soft); color: var(--accent); font-size: 11px; }
 .admin-sidebar-public-link { display: flex; align-items: center; gap: 11px; min-height: 44px; margin-top: 8px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 650; text-decoration: none; }
 .admin-sidebar-public-link svg { color: var(--accent); }
 .admin-sidebar-public-link:hover { color: var(--text); }
-.admin-mobile-header-controls, .admin-topbar-info { display: none; }
+.admin-mobile-header-controls, .admin-topbar-info, .admin-mobile-refresh-button { display: none; }
 .admin-sidebar-account { display: grid; gap: 8px; margin-top: auto; padding: 15px 11px 0; border-top: 1px solid var(--line); }
 .admin-sidebar-account strong { overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .admin-sidebar-account button { display: grid; width: 40px; min-height: 40px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); background: transparent; cursor: pointer; }
@@ -461,13 +461,16 @@
 @media (max-width: 680px) {
   .admin-app-shell { display: block; }
   .admin-sidebar { position: sticky; z-index: 20; top: 0; height: auto; gap: 0; padding: 9px 12px; }
-  .admin-sidebar-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+  .admin-sidebar-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; }
   .admin-brand { display: flex; align-items: center; padding: 0 3px; border: 0; }
   .admin-brand strong { font-size: 19px; }
   .admin-brand span, .admin-sidebar-label, .admin-sidebar-account > span, .admin-sidebar-account strong { display: none; }
   .admin-mobile-nav-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 38px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--surface-soft); font: 650 11px Inter, sans-serif; cursor: pointer; }
   .admin-sidebar-account { display: block; margin: 0; padding: 0; border: 0; }
-  .admin-sidebar-account button { display: grid; width: 38px; min-height: 38px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--surface-soft); cursor: pointer; }
+  .admin-sidebar-account button, .admin-mobile-refresh-button, .admin-mobile-back-button { display: grid; width: 38px; min-width: 38px; height: 38px; min-height: 38px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--surface-soft); cursor: pointer; }
+  .admin-mobile-refresh-button { display: grid; }
+  .admin-sidebar-account button:hover:not(:disabled), .admin-mobile-refresh-button:hover:not(:disabled), .admin-mobile-back-button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .admin-sidebar-account button:disabled, .admin-mobile-refresh-button:disabled, .admin-mobile-back-button:disabled { opacity: .58; cursor: not-allowed; }
   .admin-sidebar-nav { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 9px 0 2px; }
   .admin-sidebar-nav.is-open { display: grid; }
   .admin-sidebar-nav button { min-width: 0; min-height: 42px; gap: 8px; padding: 0 9px; font-size: 11px; }
@@ -476,10 +479,7 @@
   .admin-sidebar-nav button.active { box-shadow: inset 3px 0 var(--accent); }
   .admin-sidebar-nav button.active span { background: rgb(188 231 36 / 14%); }
   .admin-topbar { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 12px 16px 16px; }
-  .admin-mobile-header-controls { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; gap: 12px; }
-  .admin-mobile-header-controls button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 7px; padding: 0 11px; border: 1px solid var(--line); border-radius: 7px; color: var(--text); background: var(--surface-soft); font: 650 12px Inter, sans-serif; cursor: pointer; }
-  .admin-mobile-header-controls button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-  .admin-mobile-header-controls button:disabled { opacity: .58; cursor: not-allowed; }
+  .admin-mobile-header-controls { display: flex; grid-column: 1 / -1; align-items: center; justify-content: flex-start; }
   .admin-topbar > .admin-back-button, .admin-topbar-title, .admin-topbar-actions { display: none; }
   .admin-topbar-info { display: block; grid-column: 1 / -1; min-width: 0; }
   .admin-topbar-info h1 { overflow-wrap: anywhere; }
@@ -506,12 +506,12 @@
   .admin-queue-footer > div { flex-wrap: wrap; }
 }
 @media (max-width: 380px) {
-  .admin-sidebar-top { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
+  .admin-sidebar-top { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; }
   .admin-brand { min-width: 0; }
   .admin-brand-name { gap: 6px; }
   .admin-brand-name img { width: 28px; height: 28px; }
   .admin-brand strong { font-size: 17px; }
-  .admin-sidebar-account { grid-column: 1 / -1; justify-self: end; }
+  .admin-sidebar-account { grid-column: auto; justify-self: auto; }
   .admin-topbar { gap: 9px 6px; padding-inline: 10px; }
   .admin-topbar h1 { font-size: 18px; }
 }
