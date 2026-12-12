@@ -11,7 +11,7 @@ By accessing, registering for, or using Spotter, you acknowledge that you have r
 
 If you do not agree with these Terms, you must discontinue your use of Spotter.
 
-These Terms apply to all users, including gym-goers, trainers, gym partners, prospective gym partners, and other individuals accessing the platform.
+These Terms apply to all users, including gym-goers, trainers, gym owners or representatives who submit inquiries or applications, and other individuals accessing the platform.
 
 ## 2. About Spotter
 Spotter is a digital platform that facilitates the discovery of gyms and fitness trainers and provides tools for users to connect with them.
@@ -24,7 +24,7 @@ Its features may include:
 - Trainer connection and session requests.
 - Saved gyms and trainer favorites.
 - Gym partnership inquiries.
-- Gym and trainer profile management.
+- Trainer profile management and administrator-managed gym listings.
 - Business subscriptions and promotional features.
 - Platform administration and related services.
 Spotter primarily serves as a platform connecting gym-goers, gyms, and trainers.
@@ -52,9 +52,8 @@ Spotter currently supports the following account roles:
 
 - Gym-goer
 - Trainer
-- Gym Partner
 - Administrator
-Gym-goer and trainer accounts may be created through the public registration process. Gym partner accounts are assigned to existing accounts by an authorized administrator. Administrator accounts are restricted and are not created through public registration.
+Gym-goer and trainer accounts may be created through the public registration process. Gym owners do not receive Spotter accounts through the gym listing process; administrators manage gym applications and listings. Administrator accounts are restricted and are not created through public registration.
 
 Spotter reserves the right to restrict, suspend, or terminate accounts that violate these Terms or pose a risk to the platform or its users.
 
@@ -105,26 +104,10 @@ Trainers are responsible for the services they independently offer and provide.
 
 Spotter does not independently guarantee a trainer's qualifications, credentials, professional competence, or suitability for a particular individual.
 
-### 4.3 Gym Partners
-Gym partners are existing Spotter accounts assigned by an administrator to an associated gym.
+### 4.3 Gym Owners and Representatives
+Gym owners and authorized representatives may browse gym listings and submit free partnership inquiries without creating a Spotter account. A gym inquiry is not an application for automatic publication. A real gym profile is created and managed by Spotter administrators after the required external application has been completed and a Better or Best business-plan payment has been verified.
 
-Gym partners may be permitted to:
-
-- View their assigned gym information.
-- Update eligible gym listing details.
-- Manage approved business profile features.
-- Publish eligible promotional content.
-- View available aggregated profile analytics.
-- Manage eligible business plan features.
-Gym partners agree to:
-
-1. Provide accurate information about their gym and its services.
-2. Maintain current operating hours, prices, and contact information.
-3. Ensure that they are authorized to manage the associated gym listing.
-4. Avoid publishing false, misleading, or deceptive promotional content.
-5. Ensure that published photographs and other materials are authorized for use.
-6. Notify Spotter of significant changes affecting their listing.
-Gym partners are responsible for the accuracy of information they submit and for the services offered by their respective establishments.
+Applicants are responsible for providing accurate information and having authority to submit information and content on behalf of the gym. They must have the necessary rights to any photographs, descriptions, and other materials supplied for a listing.
 
 ### 4.4 Spotter Administrators
 Spotter administrators are authorized personnel responsible for platform administration.
@@ -134,9 +117,9 @@ Administrative functions may include:
 - Reviewing trainer applications.
 - Approving or rejecting trainer profiles.
 - Reviewing gym partnership inquiries.
+- Recording gym applications and verifying business-plan payments.
 - Creating and publishing gym listings.
 - Reviewing business plan payment submissions.
-- Managing gym partner assignments.
 - Managing subscriptions and administrative records.
 Administrative access must be used only for legitimate platform-related purposes.
 
@@ -169,7 +152,7 @@ You must not upload or publish content that:
 Spotter may remove, restrict, or request changes to content that violates these Terms or applicable policies.
 
 ## 6. Trainer Applications and Approval
-Trainer profiles may be subject to administrative review before becoming publicly accessible.
+Trainer profiles may be subject to administrative review and paid-plan eligibility checks before becoming publicly accessible. A free Good plan permits a private draft profile but does not publish it.
 
 A trainer account may have a pending, approved, or rejected verification status.
 
@@ -180,24 +163,14 @@ Spotter reserves the right to:
 - Request additional information where necessary.
 - Restrict public visibility of profiles.
 - Suspend or deactivate profiles that violate platform rules.
-Creating a trainer account does not automatically guarantee public listing or approval.
+Creating a trainer account or submitting payment information does not automatically guarantee public listing or approval. An active, verified Better or Best plan and administrator approval are both required for a trainer profile to be listed. A listing may be hidden when its paid period expires.
 
 Approval by Spotter should not be interpreted as a guarantee of professional qualifications, safety, competence, or the quality of services provided by a trainer.
 
 ## 7. Gym Listings and Partnership Inquiries
-Gym owners or representatives may submit partnership inquiries through Spotter.
+Gym owners or representatives may submit a free partnership inquiry through Spotter without an account. Submitting an inquiry does not itself constitute the external application, establish a partnership, or guarantee a listing. Spotter may contact the applicant and direct them to an externally managed application, such as a Google Form. That form is operated separately and may have its own terms and privacy notice.
 
-Submitting an inquiry does not automatically establish a partnership or guarantee that a gym will be listed.
-
-Spotter may:
-
-- Review submitted information.
-- Contact the applicant.
-- Request additional details.
-- Accept or decline a partnership inquiry.
-- Request completion of additional onboarding procedures.
-- Create and publish a gym listing after approval.
-Gym partners are responsible for ensuring that their published listing information is accurate and current.
+Spotter administrators manually record completed applications and payment references. A real gym profile may be created and published only after the application is approved and payment for an active Better or Best plan is verified. Free gym browsing and inquiries do not require a paid plan. Fictional sample listings may be displayed for demonstration and are not real partner gyms.
 
 Spotter may modify, restrict, suspend, or remove listings that contain inaccurate, outdated, unauthorized, or misleading information.
 
@@ -256,20 +229,19 @@ The current application configuration identifies a one-time Premium checkout pri
 The applicable price, duration, and features should be confirmed through the checkout interface before purchase.
 
 ### 10.2 Business Plans
-Spotter may offer paid business plans for eligible trainers and gym partners.
+Spotter may offer paid business plans for eligible trainers and gym listings.
 
 The current application configuration identifies the following business plan tiers:
 
-- Better: ₱1,500
-- Best: ₱2,500
-Business plan requests are submitted with a GCash payment reference for administrative verification.
-
-The applicable plan benefits, payment instructions, and approval process will be presented through Spotter's business plan interface.
+- Good: free for a trainer's private draft profile; it does not provide public listing. Gym owners may browse and inquire for free, but Good is not a gym listing plan.
+- Better: ₱1,500 per month.
+- Best: ₱2,500 per month.
+Business-plan payments are handled outside Spotter and may be recorded with a payment reference for manual administrator verification. Plan benefits and payment instructions will be provided during the applicable application process.
 
 ### 10.3 Payment Processing
 Gym-goer Premium checkout is processed through PayMongo-hosted checkout.
 
-Business plan payment submissions may require a GCash reference number for manual verification by Spotter administrators.
+Business-plan payment verification is performed manually by Spotter administrators using payment details submitted through the external onboarding process.
 
 Users agree to provide accurate payment information and follow the applicable payment instructions.
 
@@ -278,7 +250,7 @@ Spotter may maintain transaction references, payment statuses, subscription reco
 ### 10.4 Subscription Activation
 Paid features may become available only after the applicable payment has been successfully processed or verified.
 
-Submitting a payment reference does not automatically guarantee activation of a business plan.
+Submitting a payment reference does not automatically guarantee activation, profile approval, or publication.
 
 Spotter may review and approve or decline business plan requests based on payment verification and applicable platform requirements.
 
@@ -290,7 +262,7 @@ Subscription cancellation, refund eligibility, and the treatment of unused subsc
 Nothing in these Terms is intended to remove rights that consumers may have under applicable Philippine law.
 
 ## 11. Promotions and Business Content
-Eligible trainers and gym partners may publish promotional content through Spotter.
+Eligible trainers and gym listings may display promotional content through Spotter.
 
 Promotional content may include:
 

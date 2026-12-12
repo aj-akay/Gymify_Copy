@@ -351,7 +351,7 @@ function AdminWorkspace({ initialSection, demo, user }) {
 
     {section === 'gyms' && <AdminGymProfiles />}
 
-    {section === 'plans' && <section className="admin-ops-section admin-plans-section" aria-labelledby="admin-plan-payments-title"><div className="admin-section-heading"><div><h2 id="admin-plan-payments-title">Business plan payments and subscriptions</h2><p>Approving a new verified payment renews or starts the plan for 30 days. Cancellation keeps the current benefits active until the paid-through date. Owners receive email updates.</p></div></div>
+    {section === 'plans' && <section className="admin-ops-section admin-plans-section" aria-labelledby="admin-plan-payments-title"><div className="admin-section-heading"><div><h2 id="admin-plan-payments-title">Coach plan payments and subscriptions</h2><p>Coach profiles stay private until a Better or Best payment is verified and the profile is approved. A verified payment runs for 30 days; cancellation keeps benefits active until the paid-through date.</p></div></div>
       {loading ? <p role="status">Loading payment requests…</p> : featureError && !planRequests.length ? <div className="admin-review-empty"><h2>Payment tools need setup.</h2><p>Run the business plan migrations in Supabase before reviewing these requests.</p></div> : !planRequests.length ? <div className="admin-review-empty"><h2>No business plan payments yet.</h2><p>Submitted requests will appear here for manual review.</p></div> : <div className="admin-review-list">{planRequests.map((item) => <article className="admin-review-card" key={item.id}>
         <div className="admin-review-heading"><div className="admin-review-avatar"><Building2 size={23} aria-hidden="true" /></div><div><span className={`admin-review-status status-${item.status}`}>{item.status}</span><h3>{item.tier} · ₱{Number(item.amount).toLocaleString()}</h3><p>Submitted {formatDate(item.submitted_at)}</p></div></div>
         <div className="admin-review-details"><div><strong>Business account</strong><span>{item.display_name || item.user_id}</span></div><div><strong>Email</strong>{item.email ? <a href={`mailto:${item.email}`}>{item.email}</a> : <span>Unavailable</span>}</div><div><strong>GCash reference</strong><span>{item.payment_reference}</span></div></div>
@@ -372,7 +372,7 @@ function AdminWorkspace({ initialSection, demo, user }) {
     </section>}
 
     {section === 'trainers' && <section className="admin-ops-section" aria-labelledby="admin-trainers-title">
-      <div className="admin-section-heading"><div><h2 id="admin-trainers-title">Trainer profiles</h2><p>Approve profiles to make them visible in trainer discovery.</p></div></div>
+      <div className="admin-section-heading"><div><h2 id="admin-trainers-title">Coach profiles</h2><p>Approve a profile only after its Better or Best payment is active. Both payment verification and profile approval are required for public discovery.</p></div></div>
       <div className="admin-review-filters admin-coach-filters" aria-label="Filter trainer profiles">
         {trainerFilters.map((item) => <button type="button" key={item.value} className={trainerFilter === item.value ? 'active' : ''} aria-pressed={trainerFilter === item.value} onClick={() => setTrainerFilter(item.value)}>
           {item.label}{item.value === 'pending' && <span className="admin-review-count">{pendingTrainers}</span>}
@@ -390,9 +390,10 @@ function AdminWorkspace({ initialSection, demo, user }) {
             <div className="admin-review-details">
               <div><strong>Specialties</strong><span>{trainer.specialties?.length ? trainer.specialties.join(', ') : 'Not provided'}</span></div>
               <div><strong>Service areas</strong><span>{trainer.service_areas?.length ? trainer.service_areas.join(', ') : 'Not provided'}</span></div>
+              <div><strong>Public listing plan</strong><span>{trainer.businessPlan ? `${trainer.businessPlan.tier} · active through ${formatDate(trainer.businessPlan.current_period_end)}` : 'Good · free · not listed'}</span></div>
             </div>
             <div className="admin-review-actions">
-              {trainer.verification_status !== 'approved' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewTrainer(trainer, 'approved')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Approve profile'}</button>}
+              {trainer.verification_status !== 'approved' && <button className="button" disabled={Boolean(busyKey) || !trainer.businessPlan} onClick={() => reviewTrainer(trainer, 'approved')}><Check size={16} />{busyKey === key ? 'Updating…' : trainer.businessPlan ? 'Approve & list profile' : 'Payment required before approval'}</button>}
               {trainer.verification_status !== 'rejected' && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewTrainer(trainer, 'rejected')}><X size={16} />{busyKey === key ? 'Updating…' : 'Reject profile'}</button>}
             </div>
           </article>;
@@ -400,7 +401,7 @@ function AdminWorkspace({ initialSection, demo, user }) {
     </section>}
 
     {section === 'inquiries' && <section className="admin-ops-section" aria-labelledby="admin-inquiries-title">
-      <div className="admin-section-heading"><div><h2 id="admin-inquiries-title">Gym partnership inquiries</h2><p>Move each inquiry through review, form sent, details received, profile setup, and published. Send the Google Form yourself before marking it sent. Create the gym profile in the Gyms section before marking it published.</p></div></div>
+      <div className="admin-section-heading"><div><h2 id="admin-inquiries-title">Gym partnership inquiries</h2><p>Move each free inquiry through review and the external Google Form. Once details and payment are received, manually record the application in Gym profiles; only verified Better or Best applications can be published.</p></div></div>
       <div className="admin-review-filters admin-inquiry-filters" aria-label="Filter gym inquiries">
         {inquiryFilters.map((item) => <button type="button" key={item.value} className={inquiryFilter === item.value ? 'active' : ''} aria-pressed={inquiryFilter === item.value} onClick={() => setInquiryFilter(item.value)}>
           {item.label}{item.value === 'pending' && <span className="admin-review-count">{newInquiries}</span>}{item.value === 'under_review' && <span className="admin-review-count">{reviewingInquiries}</span>}
@@ -426,7 +427,7 @@ function AdminWorkspace({ initialSection, demo, user }) {
               {inquiry.status === 'under_review' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'onboarding_invited')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Mark form sent'}</button>}
               {inquiry.status === 'onboarding_invited' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'details_received')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Mark details received'}</button>}
               {inquiry.status === 'details_received' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'profile_setup')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Start profile setup'}</button>}
-              {inquiry.status === 'profile_setup' && <button className="button" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'published')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Mark published'}</button>}
+              {inquiry.status === 'profile_setup' && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'closed')}><Check size={16} />{busyKey === key ? 'Updating…' : 'Close inquiry'}</button>}
               {['pending', 'under_review', 'onboarding_invited', 'details_received', 'profile_setup'].includes(inquiry.status) && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'declined')}><X size={16} />{busyKey === key ? 'Updating…' : 'Decline'}</button>}
               {inquiry.status === 'onboarding_invited' && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'closed')}><X size={16} />{busyKey === key ? 'Updating…' : 'Close inquiry'}</button>}
               {['declined', 'closed'].includes(inquiry.status) && <button className="button button-secondary" disabled={Boolean(busyKey)} onClick={() => reviewInquiry(inquiry, 'under_review')}><Clock3 size={16} />{busyKey === key ? 'Updating…' : 'Reopen review'}</button>}

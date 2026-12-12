@@ -4,21 +4,39 @@ import { Check, Sparkles, X } from 'lucide-react';
 import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
 
-const tiers = [
+const coachTiers = [
   {
-    name: 'Good', audience: 'Free · get discovered', price: '₱0', period: 'forever',
-    description: 'A simple starting point for independent coaches and gyms.',
-    features: ['Basic gym or coach profile and listing', 'Show facilities, specializations, and qualifications', 'Standard visibility in search and discovery', 'Let gym-goers discover and contact you'],
+    name: 'Good', audience: 'Free · profile draft', price: '₱0', period: 'forever', action: 'signup',
+    description: 'Create your coach account and work on a private profile draft.',
+    features: ['Free coach account and profile editing', 'Profile stays private on Good', 'No public listing until Better or Best is paid and verified'],
   },
   {
     name: 'Better', audience: 'For growing businesses', price: '₱1,500', period: 'per month', featured: true,
-    description: 'Build your presence and reach more potential customers.',
-    features: ['Everything in Good', 'Enhanced profile with programs and services', 'Priority visibility in search and discovery', 'Profile performance and engagement analytics', 'Additional promotional opportunities'],
+    description: 'Get an approved public listing and build your coaching presence.',
+    features: ['Public coach listing after payment verification and profile approval', 'Enhanced profile with programs and services', 'Priority visibility in search and discovery', 'Profile performance and engagement analytics', 'Promotional opportunities'],
   },
   {
     name: 'Best', audience: 'For established teams', price: '₱2,500', period: 'per month',
-    description: 'More visibility and room to showcase an established business.',
+    description: 'More visibility and room to showcase your coaching business.',
     features: ['Everything in Better', 'Premium featured placement', 'Advanced profile analytics', 'Expanded portfolio and service showcases', 'Priority promotional visibility'],
+  },
+];
+
+const gymTiers = [
+  {
+    name: 'Good', audience: 'Free · browse and inquire', price: '₱0', period: 'forever', action: 'inquiry',
+    description: 'Browse Spotter and ask about partnering with no account or fee.',
+    features: ['Browse gyms and coaches for free', 'Send a free gym partnership inquiry', 'No gym profile is built or listed on Good', 'Pay Better or Best to create and display a gym profile'],
+  },
+  {
+    name: 'Better', audience: 'For growing gyms', price: '₱1,500', period: 'per month', action: 'inquiry', featured: true,
+    description: 'A paid, admin-managed gym listing for local discovery.',
+    features: ['Gym profile built after payment verification', 'Public listing while the plan is active', 'Show facilities, rates, services, and hours', 'Profile performance and engagement analytics'],
+  },
+  {
+    name: 'Best', audience: 'For established gyms', price: '₱2,500', period: 'per month', action: 'inquiry',
+    description: 'More room to showcase your gym and stand out.',
+    features: ['Everything in Better', 'Premium featured placement', 'Expanded profile showcases', 'Advanced profile analytics and promotional visibility'],
   },
 ];
 
@@ -44,7 +62,7 @@ function GcashDialog({ tier, user, onClose, onSubmit, busy, error, canSubmit }) 
           <button className="button" type="submit" disabled={busy}>{busy ? 'Sending for review…' : 'Submit payment for review'}</button>
         </form>
         <p className="plan-payment-note">Your plan activates for 30 days after Spotter verifies the payment. GCash plans renew manually; there is no automatic charge. Keep your GCash receipt in case we need to confirm it.</p>
-      </> : qrImage ? <p className="plan-payment-note">Business subscriptions are for gyms and coaches. <Link to={user ? '/partners' : '/signup'}>{user ? 'View gym partner information' : 'Create a coach or gym partner account'}</Link> to continue.</p>
+      </> : qrImage ? <p className="plan-payment-note">Coach subscriptions require a coach account. <Link to="/signup?role=trainer">{user ? 'Create a coach account' : 'Create a free coach account'}</Link> to continue.</p>
         : <p className="plan-payment-note">Payment is unavailable until a real GCash QR image and recipient details are configured by Spotter.</p>}
     </section>
   </div>;
@@ -57,7 +75,11 @@ function BusinessPlanCard({ tier, onChoose }) {
     <p className="business-plan-price"><strong>{tier.price}</strong><span>{tier.period}</span></p>
     <p className="business-plan-description">{tier.description}</p>
     <ul>{tier.features.map((feature) => <li key={feature}><Check size={17} aria-hidden="true" />{feature}</li>)}</ul>
-    {tier.name === 'Good' ? <Link className="button button-secondary" to="/signup?next=%2Fplans">Start for free</Link> : <button className="button" type="button" onClick={() => onChoose(tier)}>Pay with GCash</button>}
+    {tier.action === 'signup'
+      ? <Link className="button button-secondary" to="/signup?role=trainer&next=%2Ftrainer%2Fdashboard">Start a free coach profile</Link>
+      : tier.action === 'inquiry'
+        ? <Link className="button button-secondary" to="/partners#partner-inquiry">{tier.name === 'Good' ? 'Send a free inquiry' : `Apply for ${tier.name}`}</Link>
+        : <button className="button" type="button" onClick={() => onChoose(tier)}>Pay with GCash</button>}
   </article>;
 }
 
@@ -69,18 +91,23 @@ export default function Plans() {
   const [notice, setNotice] = useState('');
   const [selectedTier, setSelectedTier] = useState(null);
   const [businessPlan, setBusinessPlan] = useState(null);
+  const [audience, setAudience] = useState(user?.role === 'trainer' ? 'coach' : 'gym');
   const [paymentBusy, setPaymentBusy] = useState(false);
   const premium = subscription?.tier === 'premium' && ['active', 'trialing'].includes(subscription.status);
   const checkoutStatus = demo ? null : new URLSearchParams(search).get('checkout');
 
   useEffect(() => {
-    if (!user || !['trainer', 'gym_partner'].includes(user.role) || demo) return;
+    if (user?.role === 'trainer') setAudience('coach');
+  }, [user?.role]);
+
+  useEffect(() => {
+    if (!user || user.role !== 'trainer' || demo) return;
     memberRequest('/me/business-plan').then(setBusinessPlan).catch((e) => setError(e.message || 'Could not load business plan status.'));
   }, [user?.id, user?.role, demo]);
 
   async function submitBusinessPayment(tier, paymentReference) {
-    if (demo || !user || !['trainer', 'gym_partner'].includes(user.role)) {
-      setError('Sign in with a trainer or gym partner account before requesting a business plan.'); return;
+    if (demo || !user || user.role !== 'trainer') {
+      setError('Sign in with a coach account before requesting a public listing plan.'); return;
     }
     setPaymentBusy(true); setError(''); setNotice('');
     try {
@@ -110,18 +137,31 @@ export default function Plans() {
     finally { setBusy(''); }
   }
 
+  const visibleTiers = audience === 'coach' ? coachTiers : gymTiers;
+
   return <div className="container discovery-page support-page plan-selection">
-    <header className="discovery-heading"><span className="business-plan-eyebrow">Spotter FOR FITNESS BUSINESSES</span><h1>Find the right plan for your growth</h1><p>Get discovered for free, then upgrade for more visibility, insights, and ways to promote your gym or coaching business.</p></header>
-    <div className="business-plan-grid">{tiers.map((tier) => <BusinessPlanCard key={tier.name} tier={tier} onChoose={setSelectedTier} />)}</div>
-    {user?.role === 'trainer' || user?.role === 'gym_partner' ? <section className="profile-panel business-plan-status"><h2>Your business plan</h2>
+    <header className="discovery-heading"><span className="business-plan-eyebrow">Spotter FOR FITNESS BUSINESSES</span><h1>Plans for coaches and gyms</h1><p>Gym-goers browse Spotter for free. Coaches and gym owners have separate paths to public business listings.</p></header>
+    <aside className="profile-panel plan-audience-note">
+      <strong>For gym-goers</strong>
+      <p>You can browse gyms and coaches with Spotter for free. Gym-goer Premium is optional and separate from coach and gym-owner plans.</p>
+    </aside>
+    <div className="business-plan-audience-switch" role="group" aria-label="Choose business plan audience">
+      <button type="button" className={audience === 'coach' ? 'active' : ''} aria-pressed={audience === 'coach'} onClick={() => setAudience('coach')}>Coach plans</button>
+      <button type="button" className={audience === 'gym' ? 'active' : ''} aria-pressed={audience === 'gym'} onClick={() => setAudience('gym')}>Gym Owner plans</button>
+    </div>
+    <p className="plan-audience-description">{audience === 'coach'
+      ? 'Coaches can create a private profile for free. A Better or Best plan must be verified and the profile approved before it is listed.'
+      : 'Gym owners can browse and send inquiries for free without an account. A paid Better or Best plan is required before Spotter builds and publishes a gym profile.'}</p>
+    <div className="business-plan-grid">{visibleTiers.map((tier) => <BusinessPlanCard key={tier.name} tier={tier} onChoose={setSelectedTier} />)}</div>
+    {user?.role === 'trainer' && <section className="profile-panel business-plan-status"><h2>Your business plan</h2>
       <p>{businessPlan?.plan?.tier ? `${businessPlan.plan.tier} is active through ${new Date(businessPlan.plan.current_period_end).toLocaleDateString('en-PH')}.${businessPlan.plan.cancel_at_period_end ? ' Cancellation is scheduled; access remains active until then.' : ''}` : 'Good · Free plan'}</p>
       {businessPlan?.latestRequest && <p>Latest payment request: <strong>{businessPlan.latestRequest.tier}</strong> · <span className={`support-chip status-${businessPlan.latestRequest.status}`}>{businessPlan.latestRequest.status}</span>{businessPlan.latestRequest.status === 'pending' && ' — awaiting admin review'}</p>}
-    </section> : null}
+    </section>}
     <p className="business-plan-arpu"><strong>Better is ₱1,500 per month</strong> — our main plan for growing gyms and coaches.</p>
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="form-success" role="status">{notice}</p>}
     {user && user.role === 'gym_goer' && <section className="consumer-plan-panel">
-      <div><h2>Looking for a gym-goer plan?</h2><p>Your existing account plan for coach connection and session requests is separate from business listings.</p></div>
+      <div><h2>Optional gym-goer Premium</h2><p>Your gym-goer account can stay on the free plan. Premium is a separate, optional upgrade from the business tiers above.</p></div>
       <div className="consumer-plan-status"><strong>{premium ? 'Premium · ₱175 / 30 days' : 'Free · ₱0'}</strong>{premium && subscription.current_period_end && <span>Access through {new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }).format(new Date(subscription.current_period_end))}</span>}</div>
       {checkoutStatus === 'success' && <p role="status">{premium ? 'Premium is active. Refresh your plan to see any extension from this payment.' : 'PayMongo is confirming your payment. Premium starts after confirmation.'}</p>}
       {checkoutStatus === 'cancelled' && <p role="status">You returned from a cancelled checkout.</p>}
@@ -130,6 +170,6 @@ export default function Plans() {
     </section>}
     <p className="support-footnote">Monthly business plans are for gym owners and fitness coaches. Gym memberships and coaching fees are arranged directly between businesses and their customers.</p>
     <GcashDialog tier={selectedTier} user={user} onClose={() => setSelectedTier(null)} onSubmit={submitBusinessPayment} busy={paymentBusy} error={error}
-      canSubmit={!demo && ['trainer', 'gym_partner'].includes(user?.role)} />
+      canSubmit={!demo && user?.role === 'trainer'} />
   </div>;
 }

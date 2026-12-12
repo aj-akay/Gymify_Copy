@@ -39,9 +39,19 @@ test('authenticated routes reject missing bearer tokens', async () => {
 });
 
 test('admin routes reject missing bearer tokens', async () => {
-  const response = await fetch(apiUrl('/admin/partnership-inquiries'));
-  assert.equal(response.status, 401);
-  assert.equal((await response.json()).error.code, 'AUTH_REQUIRED');
+  const routes = [
+    ['/admin/partnership-inquiries', 'GET'],
+    ['/admin/gym-applications', 'GET'],
+    ['/admin/gym-applications', 'POST'],
+    ['/admin/gym-applications/example/plan-requests', 'POST'],
+    ['/admin/gym-plan-requests/example', 'PATCH'],
+    ['/admin/gyms', 'POST'],
+  ];
+  for (const [path, method] of routes) {
+    const response = await fetch(apiUrl(path), { method });
+    assert.equal(response.status, 401, `${method} ${path} should require authentication`);
+    assert.equal((await response.json()).error.code, 'AUTH_REQUIRED');
+  }
 });
 
 test('admin gym listing and editing require an authenticated admin session', async () => {
