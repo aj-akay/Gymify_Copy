@@ -8,7 +8,7 @@ import Brand from './Brand';
 const secondaryDestinations = [
   { path: '/saved', label: 'Saved Gyms', Icon: Bookmark },
   { path: '/trainers?tab=favorites', label: 'Coach Favorites', Icon: Heart },
-  { path: '/plans', label: 'My Plans', Icon: Dumbbell },
+  { path: '/plans', label: 'Business Plans', Icon: Dumbbell },
 ];
 const primaryDestinations = [
   { path: '/', label: 'Explore', Icon: Compass },

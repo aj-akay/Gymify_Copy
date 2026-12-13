@@ -28,7 +28,7 @@ h1, h2, h3, .button { font-family: Inter, sans-serif; }
 }
 footer, .site-footer, .form-panel, .plan-card, .plan-card-premium, .demo-schedule, .demo-trainer-card,
 .stack-form input, .stack-form select, .stack-form textarea { background: var(--surface); color: var(--text); border-color: var(--line); }
-.form-notice, .form-success, .sample-note, .demo-badge {
+.form-notice, .form-success, .demo-badge {
   background: var(--surface);
   border-color: var(--line);
   color: var(--muted);
@@ -281,6 +281,9 @@ body.app-nav-locked { overflow: hidden; }
 .discovery-filters h2 { font-size: 16px; margin: 0; color: var(--text); }
 .discovery-filters fieldset { border: 0; padding: 0; margin: 0; }
 .discovery-filters fieldset label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px 6px 0; }
+.discovery-filter-group { border-top: 1px solid var(--line); }
+.discovery-filter-group summary { cursor: pointer; padding-block: 10px; color: var(--text); font-weight: 600; }
+.discovery-filter-more { min-height: 36px; }
 .discovery-filters input { accent-color: var(--accent); }
 .discovery-filters select, .explore-search-options select { background: var(--page-bg); margin-inline-start: 8px; padding: 8px; border-radius: var(--radius-sm); }
 .discovery-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
@@ -294,7 +297,6 @@ body.app-nav-locked { overflow: hidden; }
 .discovery-status { margin: 0; }
 .discovery-status p { margin: 0; }
 .discovery-status button { margin-top: 8px; }
-.discovery-page .sample-note { margin: 8px 0; font-size: 12px; padding: 8px 12px; }
 
 .featured-gym { display: block; position: relative; isolation: isolate; aspect-ratio: 380 / 254; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-md); overflow: hidden; }
 .featured-gym img, .coach-tile > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -392,12 +394,17 @@ body.app-nav-locked { overflow: hidden; }
   .gym-directory-layout { grid-template-columns: minmax(205px, 245px) minmax(0, 1fr); align-items: start; column-gap: 24px; }
   .gym-directory-layout > .discovery-search { grid-column: 2; }
   .gym-directory-layout .discovery-filter { display: none; }
-  .gym-directory-layout .discovery-filters { display: grid; grid-area: 1 / 1 / span 2; }
+  .gym-directory-layout .discovery-filters {
+    display: grid;
+    grid-area: 2 / 1;
+    max-height: min(42rem, 65dvh);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
   .gym-directory-layout .discovery-filters label { display: flex; }
   .gym-directory-layout .discovery-filters > label { flex-direction: column; gap: 6px; }
   .gym-directory-layout .discovery-filters select { margin: 0; }
   .gym-directory-results { grid-area: 2 / 2; }
-  .gym-directory-layout > .discovery-compare { grid-column: 2; }
 }
 
 @media (min-width: 1280px) {

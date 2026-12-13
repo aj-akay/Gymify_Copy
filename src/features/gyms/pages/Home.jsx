@@ -71,7 +71,6 @@ export default function Home() {
         </div>
       </div>
       <div className="explore-desktop explore-hero-visual">
-        <span className="explore-photo-credit">Illustrative gym photo</span>
         <div className="explore-hero-overlay">
           <p>Make room<br />for progress.</p>
           <Link to="/gyms" className="explore-photo-link">

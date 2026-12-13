@@ -59,9 +59,8 @@ export default function Detail() {
     <div className="profile-layout">
       <div className="profile-stack">
         <figure className="profile-gym-photo">
-          {gym.image ? <img src={gym.image} alt={gym.sample ? 'Illustrative stock gym photo' : gym.name} />
+          {gym.image ? <img src={gym.image} alt={gym.sample ? '' : gym.name} />
             : <div className="profile-no-photo"><Image size={32} aria-hidden="true" /> No gym photo available</div>}
-          {gym.image && gym.sample && <figcaption>Illustrative photo</figcaption>}
         </figure>
         <section className="profile-panel"><h2>Overview</h2><p>{gym.description || 'This gym hasn’t provided an overview yet.'}</p></section>
         {gym.programs?.length > 0 && <section className="profile-panel business-showcase"><h2>Training programs</h2><div className="business-showcase-grid">{gym.programs.map((item) => <article key={item.name}><h3>{item.name}</h3>{item.description && <p>{item.description}</p>}</article>)}</div></section>}
@@ -75,16 +74,15 @@ export default function Detail() {
       </div>
       <div className="profile-stack">
         <section className="profile-panel">
-          <h2>{gym.sample ? 'Sample membership rates' : 'Membership rates'}</h2>
-          <dl className="profile-rates"><Rate label="Monthly membership" amount={gym.monthly} /><Rate label="Day pass" amount={gym.day} /></dl>
-          {gym.sample ? <p className="detail-muted">Illustrative prices. Membership and booking are unavailable for this sample.</p>
-            : <p className="detail-muted">Confirm current rates directly with the gym.</p>}
+          <h2>Membership rates</h2>
+          <dl className="profile-rates"><Rate label="Monthly rate" amount={gym.monthly} /><Rate label="Day pass" amount={gym.day} /></dl>
+          {!gym.sample && <p className="detail-muted">Confirm current rates directly with the gym.</p>}
         </section>
         <section className="profile-panel">
           <h2><MapPin size={19} aria-hidden="true" /> Location and contact</h2>
           <p>{gym.address || gym.area || 'Address not listed.'}</p>
           {mapUrl && <a className="text-link" href={mapUrl} target="_blank" rel="noreferrer">
-            {gym.sample ? 'Open sample area on Google Maps' : 'Open in Google Maps'} <ArrowUpRight size={16} />
+            {gym.sample ? 'View area on Google Maps' : 'Open in Google Maps'} <ArrowUpRight size={16} />
           </a>}
           {gym.contactUrl ? <a className="button button-secondary profile-contact" href={gym.contactUrl} target="_blank" rel="noreferrer" onClick={() => trackBusinessEvent('gym', gym.id, 'contact_click')}>Contact gym <ArrowUpRight size={16} /></a>
             : <p className="detail-muted">Contact information isn’t listed.</p>}

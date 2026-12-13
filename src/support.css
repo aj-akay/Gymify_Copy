@@ -85,12 +85,6 @@
 .business-plan-card > .button { width: 100%; min-height: 46px; margin-top: auto; }
 .business-plan-arpu { margin: 0; color: var(--muted); text-align: center; font-size: 14px; }
 .business-plan-arpu strong { color: var(--text); }
-.consumer-plan-panel { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.consumer-plan-panel h2, .consumer-plan-panel p { margin: 0; }
-.consumer-plan-panel > div:first-child p, .consumer-plan-panel small { color: var(--muted); font-size: 13px; }
-.consumer-plan-status { display: grid; gap: 3px; }
-.consumer-plan-status span { color: var(--muted); font-size: 13px; }
-.consumer-plan-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .plan-modal-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 18px; background: #070a08d9; }
 .plan-payment-modal { position: relative; display: grid; gap: 13px; width: min(100%, 430px); max-height: min(92vh, 850px); overflow-y: auto; padding: 26px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-raised); }
 .plan-modal-close { position: absolute; top: 15px; right: 15px; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; color: var(--text); background: var(--page-bg); cursor: pointer; }
@@ -555,8 +549,6 @@
   .admin-gym-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .business-plan-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
   .business-plan-card { padding: 26px 22px; }
-  .consumer-plan-panel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .consumer-plan-actions { grid-column: 1 / -1; }
   .support-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   .trainer-workspace-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .partner-layout { grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr); gap: 24px; }
