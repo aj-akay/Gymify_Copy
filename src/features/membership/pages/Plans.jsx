@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Check, Sparkles, X } from 'lucide-react';
 import { memberRequest } from '../../../services/memberApi';
 import { useAuth } from '../../auth/context/AuthContext';
@@ -66,17 +66,13 @@ function BusinessPlanCard({ tier, onChoose }) {
 }
 
 export default function Plans() {
-  const { user, subscription, refreshAccount, demo } = useAuth();
-  const { search } = useLocation();
-  const [busy, setBusy] = useState('');
+  const { user, demo } = useAuth();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [selectedTier, setSelectedTier] = useState(null);
   const [businessPlan, setBusinessPlan] = useState(null);
   const [audience, setAudience] = useState(user?.role === 'trainer' ? 'coach' : 'gym');
   const [paymentBusy, setPaymentBusy] = useState(false);
-  const premium = subscription?.tier === 'premium' && ['active', 'trialing'].includes(subscription.status);
-  const checkoutStatus = demo ? null : new URLSearchParams(search).get('checkout');
 
   useEffect(() => {
     if (user?.role === 'trainer') setAudience('coach');
@@ -100,31 +96,8 @@ export default function Plans() {
     finally { setPaymentBusy(false); }
   }
 
-  async function openBilling() {
-    if (user?.role !== 'gym_goer' || demo || busy) return;
-    setBusy('checkout'); setError(''); setNotice('');
-    try {
-      const { url } = await memberRequest('/billing/checkout', { method: 'POST' });
-      window.location.assign(url);
-    } catch (requestError) {
-      setError(requestError.message || 'Could not open checkout. Try again.'); setBusy('');
-    }
-  }
-
-  async function refreshPlan() {
-    if (demo || busy) return;
-    setBusy('refresh'); setError(''); setNotice('');
-    try { await refreshAccount(); setNotice('Your plan status was refreshed.'); }
-    catch (requestError) { setError(requestError.message || 'Could not refresh your plan. Try again.'); }
-    finally { setBusy(''); }
-  }
-
   return <div className="container discovery-page support-page plan-selection">
     <header className="discovery-heading"><span className="business-plan-eyebrow">Spotter FOR FITNESS BUSINESSES</span><h1>Coach plans and gym listings</h1><p>Gym-goers browse Spotter for free. Coaches can choose a plan; gym listings are managed by Spotter at no charge.</p></header>
-    <aside className="profile-panel plan-audience-note">
-      <strong>For gym-goers</strong>
-      <p>You can browse gyms and coaches with Spotter for free. Gym-goer Premium is optional and separate from coach plans.</p>
-    </aside>
     <div className="business-plan-audience-switch" role="group" aria-label="Choose business plan audience">
       <button type="button" className={audience === 'coach' ? 'active' : ''} aria-pressed={audience === 'coach'} onClick={() => setAudience('coach')}>Coach plans</button>
       <button type="button" className={audience === 'gym' ? 'active' : ''} aria-pressed={audience === 'gym'} onClick={() => setAudience('gym')}>Gym listing info</button>
@@ -144,14 +117,6 @@ export default function Plans() {
       : <p className="business-plan-arpu"><strong>Gym listings are free.</strong> There is no gym-owner subscription or listing payment.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="form-success" role="status">{notice}</p>}
-    {user && user.role === 'gym_goer' && <section className="consumer-plan-panel">
-      <div><h2>Optional gym-goer Premium</h2><p>Your gym-goer account can stay on the free plan. Premium is separate from coach plans and gym listings.</p></div>
-      <div className="consumer-plan-status"><strong>{premium ? 'Premium · ₱175 / 30 days' : 'Free · ₱0'}</strong>{premium && subscription.current_period_end && <span>Access through {new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }).format(new Date(subscription.current_period_end))}</span>}</div>
-      {checkoutStatus === 'success' && <p role="status">{premium ? 'Premium is active. Refresh your plan to see any extension from this payment.' : 'PayMongo is confirming your payment. Premium starts after confirmation.'}</p>}
-      {checkoutStatus === 'cancelled' && <p role="status">You returned from a cancelled checkout.</p>}
-      <div className="consumer-plan-actions"><button type="button" className="button button-secondary" onClick={refreshPlan} disabled={Boolean(busy) || demo}>{busy === 'refresh' ? 'Refreshing…' : 'Refresh plan status'}</button>{!premium && <button type="button" className="button" onClick={openBilling} disabled={Boolean(busy) || demo}>{busy === 'checkout' ? 'Opening secure checkout…' : 'Get Premium · ₱175'}</button>}</div>
-      {demo && import.meta.env.DEV && <small>Development demo · Payments are disabled.</small>}
-    </section>}
     <p className="support-footnote">Monthly business plans are for coaches. Gym listings are managed by Spotter at no charge; gym memberships and coaching fees are arranged directly between businesses and their customers.</p>
     <GcashDialog tier={selectedTier} user={user} onClose={() => setSelectedTier(null)} onSubmit={submitBusinessPayment} busy={paymentBusy} error={error}
       canSubmit={!demo && user?.role === 'trainer'} />

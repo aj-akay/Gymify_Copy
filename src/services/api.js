@@ -7,7 +7,7 @@ const unavailable = 'This service is temporarily unavailable. Please try again.'
 const validationCodes = new Set([
   'INVALID_INPUT', 'INVALID_AVAILABILITY', 'UNAVAILABLE_TIME', 'CONSENT_REQUIRED', 'FORM_DETAILS_REQUIRED', 'GYM_PROFILE_EXISTS',
   'CONNECTION_REQUIRED', 'CONNECTION_EXISTS', 'REQUEST_NOT_PENDING', 'SESSION_TIME_TAKEN',
-  'REQUEST_LIMIT_REACHED', 'INQUIRY_LIMIT_REACHED',
+  'INQUIRY_LIMIT_REACHED',
 ]);
 
 class ApiError extends Error {
@@ -26,7 +26,8 @@ function requestError(method, path, status, details) {
   }
   let message = unavailable;
   if (status >= 400 && status < 500) {
-    if (validationCodes.has(code) && typeof details.message === 'string') message = details.message;
+    if (code === 'REQUEST_LIMIT_REACHED') message = 'You have reached your trainer request limit.';
+    else if (validationCodes.has(code) && typeof details.message === 'string') message = details.message;
     else if (status === 401) message = 'Please sign in to continue.';
     else if (status === 403) message = 'You don’t have access to this feature.';
     else if (status === 404) message = 'We couldn’t find what you requested.';

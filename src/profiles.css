@@ -81,7 +81,6 @@
 .profile-contact { display: flex; width: fit-content; margin-top: 8px; }
 .profile-gym-photo { margin: 0; position: relative; overflow: hidden; border-radius: var(--radius-md); background: var(--surface); }
 .profile-gym-photo img { display: block; width: 100%; aspect-ratio: 1.55; object-fit: cover; }
-.profile-gym-photo figcaption { position: absolute; bottom: 10px; left: 10px; background: #171c12e8; border-radius: var(--radius-sm); padding: 4px 8px; font-size: 12px; }
 .profile-no-photo { min-height: 140px; display: grid; justify-items: center; align-content: center; gap: 8px; color: var(--muted); }
 .coach-profile-heading .trainer-profile-avatar { width: 84px; height: 84px; display: grid; place-items: center; color: var(--muted); background: var(--surface); }
 .coach-profile-heading .profile-actions { flex-basis: 100%; }

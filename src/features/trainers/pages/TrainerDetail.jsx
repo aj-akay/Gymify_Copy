@@ -172,10 +172,10 @@ function TrainerProfile({ id, user, subscription }) {
     {user?.id === id && <p className="form-notice">This is your public profile. Edit your trainer profile and availability in the <Link to="/trainer/dashboard">trainer dashboard</Link>.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
 
-    {!user && <section className="form-panel"><h2>Request a private connection</h2><p>Sign in as a gym-goer to request a connection. A trainer must accept before their contact information and schedule are shared.</p><Link className="button" to={`/login?next=${encodeURIComponent(`/trainers/${id}`)}`}>Sign in to connect</Link><p className="trainer-meta">Free accounts can send 5 trainer connection or session requests per month. Premium accounts can send 20.</p></section>}
+    {!user && <section className="form-panel"><h2>Request a private connection</h2><p>Sign in as a gym-goer to request a connection. A trainer must accept before their contact information and schedule are shared.</p><Link className="button" to={`/login?next=${encodeURIComponent(`/trainers/${id}`)}`}>Sign in to connect</Link><p className="trainer-meta">Gym-goer accounts have a monthly limit on trainer requests.</p></section>}
 
     {requestsLoading && <p className="discovery-status" role="status">Checking your connection…</p>}
-    {user?.role === 'gym_goer' && !requestsLoading && !connectionPending && !connected && <section className="form-panel"><h2>Connect with {trainer.name}</h2><p>Your note goes to the trainer privately. If accepted, you can view their contact details and request a time.</p><label className="trainer-message">Message <textarea value={message} maxLength={1000} rows={3} onChange={(event) => setMessage(event.target.value)} placeholder="Tell the trainer what you are looking for." /></label><button className="button" disabled={busy} onClick={() => submitRequest('connection')}>{busy ? 'Sending...' : 'Request connection'}</button><p className="trainer-meta">Your plan allows up to {monthlyCap} combined connection and session requests per month. <Link to="/plans">Compare plans</Link>.</p></section>}
+    {user?.role === 'gym_goer' && !requestsLoading && !connectionPending && !connected && <section className="form-panel"><h2>Connect with {trainer.name}</h2><p>Your note goes to the trainer privately. If accepted, you can view their contact details and request a time.</p><label className="trainer-message">Message <textarea value={message} maxLength={1000} rows={3} onChange={(event) => setMessage(event.target.value)} placeholder="Tell the trainer what you are looking for." /></label><button className="button" disabled={busy} onClick={() => submitRequest('connection')}>{busy ? 'Sending...' : 'Request connection'}</button><p className="trainer-meta">You can send up to {monthlyCap} connection and session requests combined each month.</p></section>}
     {connectionPending && <p className="form-notice">Connection request sent. The trainer’s contact details and availability remain private until they accept.</p>}
     {connection?.status === 'declined' && <p className="form-notice">This trainer declined the connection request. You can try again next month if you still have requests available.</p>}
 
@@ -199,7 +199,7 @@ function TrainerProfile({ id, user, subscription }) {
         <button className="button" disabled={busy}>{busy ? 'Sending...' : 'Request 1-hour session'}</button>
       </form>
       {sessionRequests.length > 0 && <div><h3>Your session requests</h3><ul className="availability-list">{sessionRequests.map((request) => <li key={request.id}>{new Date(request.requested_start).toLocaleString()} · {request.status}</li>)}</ul></div>}
-      <p className="trainer-footnote">You arrange and pay the trainer directly. Spotter Premium is an app pass that only changes your monthly request limit.</p>
+      <p className="trainer-footnote">You arrange and pay the trainer directly.</p>
     </section>}
       </div>
     </div>

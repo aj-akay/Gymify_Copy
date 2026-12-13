@@ -7,6 +7,31 @@ import SampleNote from '../components/SampleNote';
 import GymCard from '../components/GymCard';
 import { CompareCallout, DiscoverySearch, DiscoveryTabs } from '../../../shared/components/Discovery';
 
+const initialFilterCount = 6;
+
+function FilterOptions({ label, options, values, onToggle }) {
+  const [showAll, setShowAll] = useState(false);
+  const visibleOptions = showAll ? options : options.filter(
+    (option, index) => index < initialFilterCount || values.includes(option)
+  );
+
+  return <details className="discovery-filter-group" open>
+    <summary>{label}</summary>
+    <fieldset aria-label={label}>
+      {options.length === 0 && <p>No options available yet.</p>}
+      {visibleOptions.map((value) => <label key={value}>
+        <input type="checkbox" checked={values.includes(value)} onChange={() => onToggle(value)} /> {value}
+      </label>)}
+    </fieldset>
+    {(showAll ? options.length > initialFilterCount : visibleOptions.length < options.length) &&
+      <button type="button" className="text-link discovery-filter-more" aria-expanded={showAll}
+        aria-label={(showAll ? 'Show less ' : 'Show more ') + label.toLowerCase()}
+        onClick={() => setShowAll(!showAll)}>
+        {showAll ? 'Show less' : 'Show more'}
+      </button>}
+  </details>;
+}
+
 export default function Directory() {
   const { gyms, equipmentOptions, amenityOptions } = useGyms();
   const { user, loading: authLoading } = useAuth();
@@ -61,10 +86,8 @@ export default function Directory() {
         </select>
       </label>
       {[['Equipment', 'equipment', equipmentOptions, equipment], ['Amenities', 'amenities', amenityOptions, amenities]].map(([label, key, options, values]) =>
-        <fieldset key={key}><legend>{label}</legend>
-          {options.length === 0 && <p>No options available yet.</p>}
-          {options.map((value) => <label key={value}><input type="checkbox" checked={values.includes(value)} onChange={() => toggleFilter(key, value)} /> {value}</label>)}
-        </fieldset>)}
+        <FilterOptions key={key} label={label} options={options} values={values}
+          onToggle={(value) => toggleFilter(key, value)} />)}
     </aside>
     <div className="gym-directory-results">
     <DiscoveryTabs favorites={favorites} onChange={(value) => update('tab', value ? 'favorites' : '')} />
@@ -91,8 +114,8 @@ export default function Directory() {
           {!results.length && <p className="discovery-status" role="status">{hasFilters ? 'No gyms match those filters.' : favorites ? 'No favorite gyms yet.' : 'No gyms listed yet.'}</p>}
         </>}
     </section>
-    </div>
     <CompareCallout />
+    </div>
     </div>
   </div>;
 }
